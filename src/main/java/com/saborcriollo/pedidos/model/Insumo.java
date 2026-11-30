@@ -44,11 +44,17 @@ public class Insumo {
 
     /** Indica si hay existencias suficientes para la cantidad pedida. */
     public boolean hayStock(BigDecimal cantidad) {
+        if (cantidad == null || cantidad.signum() < 0) {
+            return false;
+        }
         return stockActual.compareTo(cantidad) >= 0;
     }
 
     /** Descuenta stock; lanza error si no alcanza. */
     public void descontarStock(BigDecimal cantidad) {
+        if (cantidad == null || cantidad.signum() <= 0) {
+            throw new ReglaNegocioException("La cantidad a descontar debe ser mayor que cero");
+        }
         if (!hayStock(cantidad)) {
             throw new ReglaNegocioException("Stock insuficiente de " + nombre
                     + " (disponible: " + stockActual + " " + unidadMedida + ")");
@@ -58,7 +64,7 @@ public class Insumo {
 
     /** Suma stock por una reposición. */
     public void reponerStock(BigDecimal cantidad) {
-        if (cantidad.signum() <= 0) {
+        if (cantidad == null || cantidad.signum() <= 0) {
             throw new ReglaNegocioException("La cantidad a reponer debe ser mayor que cero");
         }
         stockActual = stockActual.add(cantidad);
@@ -67,6 +73,21 @@ public class Insumo {
     /** Indica si el stock actual está en o por debajo del mínimo. */
     public boolean estaBajoMinimo() {
         return stockActual.compareTo(stockMinimo) <= 0;
+    }
+
+    public void actualizar(String nombre, String unidadMedida, BigDecimal stockMinimo) {
+        if (nombre == null || nombre.isBlank()) {
+            throw new ReglaNegocioException("El nombre del insumo no puede estar vacío");
+        }
+        if (unidadMedida == null || unidadMedida.isBlank()) {
+            throw new ReglaNegocioException("La unidad de medida es obligatoria");
+        }
+        if (stockMinimo == null || stockMinimo.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ReglaNegocioException("El stock mínimo no puede ser negativo");
+        }
+        this.nombre = nombre.trim();
+        this.unidadMedida = unidadMedida.trim();
+        this.stockMinimo = stockMinimo;
     }
 
     public Long getIdInsumo() {

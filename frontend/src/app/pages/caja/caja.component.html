@@ -1,0 +1,520 @@
+<div class="caja-page">
+
+  <!-- ENCABEZADO Y MÉTRICAS DE CAJA -->
+  <div class="page-header">
+    <div class="header-titles">
+      <div class="role-badge">Caja & Facturación &bull; Arqueo en Tiempo Real</div>
+      <h1>Caja y Liquidación de Comandas</h1>
+      <p class="subtitle">Cobro de pedidos servidos en sala, métodos de pago, cálculo de vuelto y auditoría de ingresos.</p>
+    </div>
+
+    <div class="header-metrics">
+      <div class="metric-card-total">
+        <span class="metric-label">Recaudación en Caja:</span>
+        <span class="metric-amount">S/ {{ totalRecaudado() | number:'1.2-2' }}</span>
+      </div>
+
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="cargarDatos()"
+        [disabled]="isLoadingPedidos() || isLoadingPagos()"
+        title="Actualizar datos de caja"
+      >
+        <svg [class.rotating]="isLoadingPedidos() || isLoadingPagos()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        </svg>
+        <span>Actualizar</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- PESTAÑAS DE NAVEGACIÓN -->
+  <div class="tabs-nav">
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'cobros'"
+      (click)="activeTab.set('cobros')"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="2" y="4" width="20" height="16" rx="2"/>
+        <line x1="2" y1="10" x2="22" y2="10"/>
+      </svg>
+      <span>Comandas por Cobrar</span>
+      <span class="tab-badge badge-pending">{{ pedidosPorCobrar().length }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'historial'"
+      (click)="activeTab.set('historial')"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="16" y1="13" x2="8" y2="13"/>
+        <line x1="16" y1="17" x2="8" y2="17"/>
+      </svg>
+      <span>Historial de Pagos</span>
+      <span class="tab-badge badge-history">{{ pagos().length }}</span>
+    </button>
+  </div>
+
+  <!-- VISTA 1: COMANDAS POR COBRAR -->
+  @if (activeTab() === 'cobros') {
+    <div class="tab-content">
+      @if (isLoadingPedidos() && pedidos().length === 0) {
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Consultando comandas pendientes en el backend...</p>
+        </div>
+      } @else if (pedidosPorCobrar().length === 0) {
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="2" y="4" width="20" height="16" rx="2"/>
+            <line x1="2" y1="10" x2="22" y2="10"/>
+            <circle cx="12" cy="15" r="2"/>
+          </svg>
+          <h3>No hay comandas pendientes de cobro</h3>
+          <p>Para liquidar una cuenta en caja, los platos deben haber sido preparados y marcados como <strong>SERVIDO</strong> por el mesero en la mesa.</p>
+        </div>
+      } @else {
+        <div class="orders-to-pay-grid">
+          @for (p of pedidosPorCobrar(); track p.idPedido) {
+            <div class="bill-card">
+              <!-- Header de la tarjeta -->
+              <div class="bill-header">
+                <div class="mesa-badge">Mesa #{{ p.numeroMesa }}</div>
+                <div class="status-pill status-servido">SERVIDO &bull; LISTO PARA COBRAR</div>
+              </div>
+
+              <!-- Metadatos de la comanda -->
+              <div class="bill-meta">
+                <div class="meta-row">
+                  <span class="meta-label">Pedido:</span>
+                  <span class="meta-val">#{{ p.idPedido }}</span>
+                </div>
+                <div class="meta-row">
+                  <span class="meta-label">Mesero:</span>
+                  <span class="meta-val">{{ p.mesero }}</span>
+                </div>
+                <div class="meta-row">
+                  <span class="meta-label">Hora:</span>
+                  <span class="meta-val">{{ p.fechaHora | date:'shortTime' }} (Turno: {{ p.turno }})</span>
+                </div>
+              </div>
+
+              <!-- Desglose de Platos -->
+              <div class="bill-items-list">
+                <div class="items-header">Platos Consumidos ({{ p.detalles.length }})</div>
+                @for (d of p.detalles; track d.idDetalle) {
+                  <div class="bill-item-row">
+                    <img
+                      [src]="getDishImage(d.producto)"
+                      [alt]="d.producto"
+                      (error)="onImgError($event)"
+                      class="item-thumb"
+                    />
+                    <div class="item-name-col">
+                      <span class="item-qty">{{ d.cantidad }}x</span>
+                      <span class="item-name">{{ d.producto }}</span>
+                    </div>
+                    <span class="item-subtotal">S/ {{ d.subtotal | number:'1.2-2' }}</span>
+                  </div>
+                }
+              </div>
+
+              <!-- Total y Botón de Cobro -->
+              <div class="bill-footer">
+                <div class="total-display">
+                  <span class="total-title">Total a Cobrar:</span>
+                  <span class="total-val">S/ {{ p.total | number:'1.2-2' }}</span>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn-checkout"
+                  (click)="iniciarCobro(p)"
+                  title="Abrir terminal de cobro"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
+                    <line x1="1" y1="10" x2="23" y2="10"/>
+                  </svg>
+                  <span>Cobrar Comanda</span>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Comandas en Curso Informativas (no liquidables aún) -->
+      @if (otrosPedidosEnCurso().length > 0) {
+        <div class="in-progress-section">
+          <h3>Comandas en Atención en Salón ({{ otrosPedidosEnCurso().length }})</h3>
+          <p class="section-sub">Mesas ocupadas en proceso de atención. Se habilitarán para cobro en caja cuando se marquen como <strong>SERVIDO</strong>.</p>
+          <div class="in-progress-chips">
+            @for (op of otrosPedidosEnCurso(); track op.idPedido) {
+              <div class="in-progress-chip">
+                <span class="chip-mesa">Mesa #{{ op.numeroMesa }}</span>
+                <span class="chip-order">#{{ op.idPedido }}</span>
+                <span class="chip-status" [ngClass]="'status-' + op.estado.toLowerCase()">{{ op.estado }}</span>
+                <span class="chip-amount">S/ {{ op.total | number:'1.2-2' }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- VISTA 2: HISTORIAL DE PAGOS AUDITADOS -->
+  @if (activeTab() === 'historial') {
+    <div class="tab-content">
+      <!-- Filtros de Búsqueda y Método de Pago -->
+      <div class="history-filters">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input
+            type="text"
+            placeholder="Buscar por ID Pago, ID Pedido o Cajero..."
+            [ngModel]="searchHistorial()"
+            (ngModelChange)="searchHistorial.set($event)"
+          />
+          @if (searchHistorial()) {
+            <button class="clear-btn" (click)="searchHistorial.set('')">&times;</button>
+          }
+        </div>
+
+        <div class="method-pills">
+          <button
+            type="button"
+            class="pill-btn"
+            [class.active]="filtroMetodoHistorial() === 'TODOS'"
+            (click)="filtroMetodoHistorial.set('TODOS')"
+          >
+            Todos ({{ pagos().length }})
+          </button>
+          <button
+            type="button"
+            class="pill-btn"
+            [class.active]="filtroMetodoHistorial() === 'EFECTIVO'"
+            (click)="filtroMetodoHistorial.set('EFECTIVO')"
+          >
+            Efectivo
+          </button>
+          <button
+            type="button"
+            class="pill-btn"
+            [class.active]="filtroMetodoHistorial() === 'TARJETA'"
+            (click)="filtroMetodoHistorial.set('TARJETA')"
+          >
+            Tarjeta
+          </button>
+          <button
+            type="button"
+            class="pill-btn"
+            [class.active]="filtroMetodoHistorial() === 'YAPE_PLIN'"
+            (click)="filtroMetodoHistorial.set('YAPE_PLIN')"
+          >
+            Yape / Plin
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabla de Historial -->
+      @if (isLoadingPagos() && pagos().length === 0) {
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Cargando historial de pagos desde el backend...</p>
+        </div>
+      } @else if (pagosFiltrados().length === 0) {
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <h3>No se encontraron pagos registrados</h3>
+          <p>Aún no se han cobrado comandas con los filtros seleccionados.</p>
+        </div>
+      } @else {
+        <div class="table-container">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Comprobante</th>
+                <th>Pedido</th>
+                <th>Cajero</th>
+                <th>Método de Pago</th>
+                <th>Fecha y Hora</th>
+                <th class="text-right">Monto Pagado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of pagosFiltrados(); track p.idPago) {
+                <tr>
+                  <td>
+                    <span class="receipt-id">#{{ p.idPago }}</span>
+                  </td>
+                  <td>
+                    <span class="order-link">Pedido #{{ p.idPedido }}</span>
+                  </td>
+                  <td>{{ p.cajero || 'Cajero' }}</td>
+                  <td>
+                    <span class="metodo-badge" [ngClass]="getMetodoBadgeClass(p.metodoPago)">
+                      {{ p.metodoPago }}
+                    </span>
+                  </td>
+                  <td class="text-secondary">{{ p.fechaHora | date:'medium' }}</td>
+                  <td class="text-right font-bold text-terracotta">
+                    S/ {{ p.monto | number:'1.2-2' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- MODAL DE COBRO DE COMANDA -->
+  @if (selectedPedido(); as ped) {
+    <div class="modal-backdrop" (click)="cerrarCobroModal()">
+      <div class="modal-card checkout-modal" (click)="$event.stopPropagation()">
+
+        <!-- Header del Modal -->
+        <div class="modal-header">
+          <div class="modal-header-titles">
+            <span class="modal-badge">Terminal de Cobro</span>
+            <h2>Liquidar Mesa #{{ ped.numeroMesa }} &bull; Pedido #{{ ped.idPedido }}</h2>
+          </div>
+          <button class="modal-close-btn" (click)="cerrarCobroModal()">&times;</button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Detalle de Consumo -->
+          <div class="checkout-summary">
+            <div class="summary-header">
+              <span>Resumen de Consumo ({{ ped.detalles.length }} ítems)</span>
+              <span class="summary-waiter">Mesero: {{ ped.mesero }}</span>
+            </div>
+            <div class="summary-items">
+              @for (d of ped.detalles; track d.idDetalle) {
+                <div class="summary-row">
+                  <span class="summary-qty">{{ d.cantidad }}x</span>
+                  <span class="summary-name">{{ d.producto }}</span>
+                  <span class="summary-price">S/ {{ d.subtotal | number:'1.2-2' }}</span>
+                </div>
+              }
+            </div>
+
+            <!-- Gran Total Confirmado -->
+            <div class="summary-total-box">
+              <span class="total-label">Total a Pagar:</span>
+              <span class="total-amount">S/ {{ ped.total | number:'1.2-2' }}</span>
+            </div>
+          </div>
+
+          <!-- Selección de Método de Pago -->
+          <div class="payment-methods-selector">
+            <label class="section-label">Seleccionar Método de Pago</label>
+            <div class="methods-grid">
+              <button
+                type="button"
+                class="method-card"
+                [class.selected]="selectedMetodo() === 'EFECTIVO'"
+                (click)="seleccionarMetodo('EFECTIVO')"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="2" y="6" width="20" height="12" rx="2"/>
+                  <circle cx="12" cy="12" r="2"/>
+                  <path d="M6 12h.01M18 12h.01"/>
+                </svg>
+                <span class="method-title">Efectivo</span>
+                <span class="method-desc">Cálculo de vuelto</span>
+              </button>
+
+              <button
+                type="button"
+                class="method-card"
+                [class.selected]="selectedMetodo() === 'TARJETA'"
+                (click)="seleccionarMetodo('TARJETA')"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
+                  <line x1="1" y1="10" x2="23" y2="10"/>
+                </svg>
+                <span class="method-title">Tarjeta</span>
+                <span class="method-desc">POS Débito / Crédito</span>
+              </button>
+
+              <button
+                type="button"
+                class="method-card"
+                [class.selected]="selectedMetodo() === 'YAPE_PLIN'"
+                (click)="seleccionarMetodo('YAPE_PLIN')"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+                  <line x1="12" y1="18" x2="12.01" y2="18"/>
+                </svg>
+                <span class="method-title">Yape / Plin</span>
+                <span class="method-desc">Billetera Digital / QR</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Cálculo de Efectivo y Vuelto -->
+          @if (selectedMetodo() === 'EFECTIVO') {
+            <div class="cash-calc-box">
+              <label class="section-label">Monto Recibido en Efectivo (S/)</label>
+
+              <!-- Atajos de Billetes Nacionales -->
+              <div class="bills-shortcuts">
+                <button type="button" class="btn-bill" (click)="fijarBillete(ped.total)">
+                  Exacto (S/ {{ ped.total | number:'1.2-2' }})
+                </button>
+                @if (ped.total <= 20) {
+                  <button type="button" class="btn-bill" (click)="fijarBillete(20)">S/ 20</button>
+                }
+                @if (ped.total <= 50) {
+                  <button type="button" class="btn-bill" (click)="fijarBillete(50)">S/ 50</button>
+                }
+                @if (ped.total <= 100) {
+                  <button type="button" class="btn-bill" (click)="fijarBillete(100)">S/ 100</button>
+                }
+                <button type="button" class="btn-bill" (click)="fijarBillete(200)">S/ 200</button>
+              </div>
+
+              <div class="cash-input-row">
+                <span class="currency-prefix">S/</span>
+                <input
+                  type="number"
+                  step="0.10"
+                  min="0"
+                  [ngModel]="montoRecibido()"
+                  (ngModelChange)="montoRecibido.set($event)"
+                  placeholder="0.00"
+                  class="cash-input"
+                  autofocus
+                />
+              </div>
+
+              <!-- Indicador de Vuelto -->
+              @if (vuelto() !== null) {
+                @if (vuelto()! >= 0) {
+                  <div class="vuelto-banner banner-success">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                      <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                    <span>Vuelto a entregar al cliente: <strong>S/ {{ vuelto()! | number:'1.2-2' }}</strong></span>
+                  </div>
+                } @else {
+                  <div class="vuelto-banner banner-danger">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"/>
+                      <line x1="12" y1="8" x2="12" y2="12"/>
+                      <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                    <span>Monto insuficiente. Faltan <strong>S/ {{ -vuelto()! | number:'1.2-2' }}</strong> para cubrir el total.</span>
+                  </div>
+                }
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Footer del Modal de Cobro -->
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="cerrarCobroModal()">
+            Cancelar
+          </button>
+
+          <button
+            type="button"
+            class="btn-confirm-pay"
+            (click)="confirmarPago()"
+            [disabled]="isSubmittingPago() || !isEfectivoValido()"
+          >
+            @if (isSubmittingPago()) {
+              <span class="spinner-small"></span>
+              <span>Procesando pago y liberando mesa...</span>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 6L9 17l-5-5"/>
+              </svg>
+              <span>Registrar Pago (S/ {{ ped.total | number:'1.2-2' }})</span>
+            }
+          </button>
+        </div>
+
+      </div>
+    </div>
+  }
+
+  <!-- MODAL DE COMPROBANTE / PAGO EXITOSO -->
+  @if (pagoSuccessModal(); as pago) {
+    <div class="modal-backdrop" (click)="cerrarSuccessModal()">
+      <div class="modal-card receipt-modal" (click)="$event.stopPropagation()">
+        <div class="receipt-success-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+        </div>
+
+        <h2>¡Cobro Registrado con Éxito!</h2>
+        <p class="receipt-subtitle">Comprobante emitido y registrado en el backend</p>
+
+        <div class="receipt-box">
+          <div class="receipt-row">
+            <span class="r-label">N° Comprobante:</span>
+            <span class="r-val font-bold">#{{ pago.idPago }}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="r-label">Pedido Liquidado:</span>
+            <span class="r-val font-bold">#{{ pago.idPedido }}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="r-label">Cajero Responsable:</span>
+            <span class="r-val">{{ pago.cajero || authService.currentUserName() }}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="r-label">Método de Pago:</span>
+            <span class="r-val font-bold">{{ pago.metodoPago }}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="r-label">Fecha y Hora:</span>
+            <span class="r-val">{{ pago.fechaHora | date:'medium' }}</span>
+          </div>
+          <div class="receipt-divider"></div>
+          <div class="receipt-row total-row">
+            <span class="r-label">Monto Cobrado:</span>
+            <span class="r-val total-val">S/ {{ pago.monto | number:'1.2-2' }}</span>
+          </div>
+        </div>
+
+        <div class="system-confirmation-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          <span>La mesa ha sido liberada y el stock de insumos fue descontado automáticamente.</span>
+        </div>
+
+        <button type="button" class="btn-close-receipt" (click)="cerrarSuccessModal()">
+          Entendido &bull; Continuar
+        </button>
+      </div>
+    </div>
+  }
+
+</div>

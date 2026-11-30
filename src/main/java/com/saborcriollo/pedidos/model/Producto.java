@@ -2,6 +2,7 @@ package com.saborcriollo.pedidos.model;
 
 import java.math.BigDecimal;
 
+import com.saborcriollo.pedidos.exception.ReglaNegocioException;
 import com.saborcriollo.pedidos.model.enums.Estacion;
 
 import jakarta.persistence.Column;
@@ -49,6 +50,18 @@ public class Producto {
     }
 
     public Producto(String nombre, String descripcion, BigDecimal precio, Estacion estacion, Categoria categoria) {
+        if (nombre == null || nombre.isBlank()) {
+            throw new ReglaNegocioException("El nombre del producto no puede estar vacío");
+        }
+        if (precio == null || precio.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ReglaNegocioException("El precio del producto debe ser mayor o igual a cero");
+        }
+        if (estacion == null) {
+            throw new ReglaNegocioException("La estación de cocina es obligatoria");
+        }
+        if (categoria == null) {
+            throw new ReglaNegocioException("La categoría es obligatoria");
+        }
         this.nombre = nombre;
         this.descripcion = descripcion;
         this.precio = precio;
@@ -63,6 +76,58 @@ public class Producto {
 
     public void setDisponible(boolean disponible) {
         this.disponible = disponible;
+    }
+
+    public void actualizar(String nombre, String descripcion, BigDecimal precio, Estacion estacion, Categoria categoria) {
+        if (nombre == null || nombre.isBlank()) {
+            throw new ReglaNegocioException("El nombre del producto no puede estar vacío");
+        }
+        if (precio == null || precio.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ReglaNegocioException("El precio del producto debe ser mayor o igual a cero");
+        }
+        if (estacion == null) {
+            throw new ReglaNegocioException("La estación de cocina es obligatoria");
+        }
+        if (categoria == null) {
+            throw new ReglaNegocioException("La categoría es obligatoria");
+        }
+        this.nombre = nombre.trim();
+        this.descripcion = (descripcion != null && !descripcion.isBlank()) ? descripcion.trim() : null;
+        this.precio = precio;
+        this.estacion = estacion;
+        this.categoria = categoria;
+    }
+
+    public void setNombre(String nombre) {
+        if (nombre == null || nombre.isBlank()) {
+            throw new ReglaNegocioException("El nombre del producto no puede estar vacío");
+        }
+        this.nombre = nombre.trim();
+    }
+
+    public void setDescripcion(String descripcion) {
+        this.descripcion = (descripcion != null && !descripcion.isBlank()) ? descripcion.trim() : null;
+    }
+
+    public void setPrecio(BigDecimal precio) {
+        if (precio == null || precio.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ReglaNegocioException("El precio del producto debe ser mayor o igual a cero");
+        }
+        this.precio = precio;
+    }
+
+    public void setEstacion(Estacion estacion) {
+        if (estacion == null) {
+            throw new ReglaNegocioException("La estación de cocina es obligatoria");
+        }
+        this.estacion = estacion;
+    }
+
+    public void setCategoria(Categoria categoria) {
+        if (categoria == null) {
+            throw new ReglaNegocioException("La categoría es obligatoria");
+        }
+        this.categoria = categoria;
     }
 
     public Long getIdProducto() {

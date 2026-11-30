@@ -35,6 +35,12 @@ public class Mesa {
     }
 
     public Mesa(int numero, int capacidad) {
+        if (numero <= 0) {
+            throw new ReglaNegocioException("El número de mesa debe ser mayor que cero");
+        }
+        if (capacidad <= 0) {
+            throw new ReglaNegocioException("La capacidad de la mesa debe ser mayor que cero");
+        }
         this.numero = numero;
         this.capacidad = capacidad;
     }

@@ -1,0 +1,36 @@
+# Control de versiones
+.git/
+.gitignore
+
+# Salida de compilación
+target/
+*.class
+*.jar
+
+# Frontend de Angular (desplegado de forma independiente en Vercel)
+frontend/
+
+# Entornos y secretos
+.env
+.env.*
+!.env.example
+*.env
+application-local.*
+application-secret.*
+
+# Documentación no requerida en la imagen Docker
+*.md
+sql/
+requests.http
+
+# Logs
+logs/
+*.log
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+.settings/
+.classpath
+.project

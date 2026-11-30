@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgCau" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2c281e"/>
+      <stop offset="100%" stop-color="#14120d"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" rx="12" fill="url(#bgCau)"/>
+  <ellipse cx="200" cy="200" rx="140" ry="50" fill="rgba(0,0,0,0.4)"/>
+  <!-- Plato rectangular oscuro -->
+  <rect x="70" y="150" width="260" height="75" rx="10" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+  <!-- Capa 1 Causa (Papa amarilla y ají) -->
+  <rect x="130" y="160" width="140" height="20" rx="6" fill="#eab308"/>
+  <!-- Capa 2 Relleno (Pollo con mayonesa) -->
+  <rect x="130" y="145" width="140" height="16" rx="4" fill="#f8fafc"/>
+  <!-- Capa 3 Palta / Aguacate -->
+  <rect x="130" y="133" width="140" height="13" rx="4" fill="#65a30d"/>
+  <!-- Capa 4 Causa superior -->
+  <rect x="130" y="115" width="140" height="19" rx="6" fill="#facc15"/>
+  <!-- Decoración Huevo duro y aceituna botija -->
+  <ellipse cx="170" cy="106" rx="14" ry="9" fill="#ffffff" stroke="#fde047" stroke-width="3"/>
+  <circle cx="170" cy="106" r="6" fill="#f59e0b"/>
+  <ellipse cx="225" cy="106" rx="12" ry="8" fill="#581c87"/>
+  <text x="200" y="260" text-anchor="middle" fill="#facc15" font-family="'Plus Jakarta Sans', sans-serif" font-size="14" font-weight="700">CAUSA RELLENA LIMEÑA</text>
+</svg>

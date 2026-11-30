@@ -1,0 +1,198 @@
+<div class="mesas-page">
+
+  <!-- Encabezado y Métricas Operativas -->
+  <div class="page-header">
+    <div class="header-titles">
+      <div class="role-badge">Atención en Salón &bull; Supabase Live API</div>
+      <h1>Gestión y Monitoreo de Mesas</h1>
+      <p class="subtitle">Estado en tiempo real de las mesas del salón, apertura de comandas y consulta de pedidos.</p>
+    </div>
+
+    <!-- Barra de Herramientas -->
+    <div class="toolbar">
+      <div class="auto-refresh-toggle">
+        <label class="switch" title="Activar/desactivar sincronización periódica cada 20s">
+          <input type="checkbox" [checked]="autoRefresh()" (change)="toggleAutoRefresh()"/>
+          <span class="slider"></span>
+        </label>
+        <span class="auto-label">Auto-actualizar (20s)</span>
+      </div>
+
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="cargarMesas(true)"
+        [disabled]="isLoading()"
+        title="Actualizar estado de mesas ahora"
+      >
+        <svg [class.rotating]="isLoading()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        </svg>
+        <span>{{ isLoading() ? 'Actualizando...' : 'Actualizar' }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Indicadores de Resumen (Totales, Libres, Ocupadas, % Ocupación) -->
+  <div class="metrics-grid">
+    <div class="metric-card card-total">
+      <div class="metric-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="4" y="6" width="16" height="12" rx="2"/>
+          <line x1="8" y1="18" x2="8" y2="21"/>
+          <line x1="16" y1="18" x2="16" y2="21"/>
+        </svg>
+      </div>
+      <div class="metric-content">
+        <span class="metric-label">Total de Mesas</span>
+        <span class="metric-value">{{ summary().total }}</span>
+      </div>
+    </div>
+
+    <div class="metric-card card-libres">
+      <div class="metric-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <polyline points="12 6 12 12 14 14"/>
+        </svg>
+      </div>
+      <div class="metric-content">
+        <span class="metric-label">Mesas Libres</span>
+        <span class="metric-value text-green">{{ summary().libres }}</span>
+      </div>
+    </div>
+
+    <div class="metric-card card-ocupadas">
+      <div class="metric-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="15" y1="9" x2="9" y2="15"/>
+          <line x1="9" y1="9" x2="15" y2="15"/>
+        </svg>
+      </div>
+      <div class="metric-content">
+        <span class="metric-label">Mesas Ocupadas</span>
+        <span class="metric-value text-red">{{ summary().ocupadas }}</span>
+      </div>
+    </div>
+
+    <div class="metric-card card-ratio">
+      <div class="metric-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>
+          <path d="M22 12A10 10 0 0 0 12 2v10z"/>
+        </svg>
+      </div>
+      <div class="metric-content">
+        <span class="metric-label">Tasa de Ocupación</span>
+        <span class="metric-value text-terracotta">{{ occupancyRate() }}%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leyenda de Estados -->
+  <div class="legend-bar">
+    <div class="legend-item">
+      <span class="status-indicator dot-libre"></span>
+      <span><strong>Verde:</strong> Mesa Libre (Lista para asignar y abrir comanda)</span>
+    </div>
+    <div class="legend-item">
+      <span class="status-indicator dot-ocupada"></span>
+      <span><strong>Rojo:</strong> Mesa Ocupada (Comanda activa en curso)</span>
+    </div>
+    <div class="legend-time">
+      <span>Última sincronización: {{ lastUpdated() | date:'mediumTime' }}</span>
+    </div>
+  </div>
+
+  <!-- Grilla de Tarjetas de Mesas -->
+  @if (mesas().length === 0 && isLoading()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <p>Consultando mesas en la base de datos...</p>
+    </div>
+  } @else {
+    <div class="mesas-grid">
+      @for (mesa of mesas(); track mesa.idMesa) {
+        <div
+          class="mesa-card"
+          [class.mesa-libre]="mesa.estado === 'LIBRE'"
+          [class.mesa-ocupada]="mesa.estado === 'OCUPADA'"
+          [class.mesa-processing]="isCreatingOrder() === mesa.idMesa"
+          (click)="onMesaClick(mesa)"
+        >
+          <!-- Badge de Estado -->
+          <div class="card-status-badge">
+            <span class="status-dot"></span>
+            <span class="status-text">{{ mesa.estado }}</span>
+          </div>
+
+          <!-- Número de Mesa e Ilustración -->
+          <div class="mesa-number-badge">
+            <span class="mesa-prefix">MESA</span>
+            <span class="mesa-num">{{ mesa.numero }}</span>
+          </div>
+
+          <!-- Capacidad de personas -->
+          <div class="mesa-capacity">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <span>Capacidad: <strong>{{ mesa.capacidad }} personas</strong></span>
+          </div>
+
+          <!-- Acción Principal según Estado -->
+          <div class="mesa-action">
+            @if (isCreatingOrder() === mesa.idMesa) {
+              <div class="action-btn-busy">
+                <span class="mini-spinner"></span>
+                <span>Abriendo mesa...</span>
+              </div>
+            } @else if (mesa.estado === 'LIBRE') {
+              @if (canOpenOrder) {
+                <button
+                  type="button"
+                  class="action-btn btn-open"
+                  (click)="$event.stopPropagation(); abrirPedidoEnMesa(mesa)"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  <span>Abrir Pedido</span>
+                </button>
+              } @else {
+                <span class="mesa-note-libre">Disponible</span>
+              }
+            } @else {
+              <button
+                type="button"
+                class="action-btn btn-view"
+                (click)="$event.stopPropagation(); consultarPedidoActivo(mesa)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <span>Ver Comanda</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Modal Reutilizable de Comanda / Pedido -->
+  @if (activePedido(); as ped) {
+    <app-pedido-modal
+      [pedido]="ped"
+      (pedidoUpdated)="onPedidoUpdated($event)"
+      (closed)="closePedidoModal()"
+    ></app-pedido-modal>
+  }
+
+</div>

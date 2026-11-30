@@ -1,5 +1,7 @@
 package com.saborcriollo.pedidos.model;
 
+import com.saborcriollo.pedidos.exception.ReglaNegocioException;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -23,7 +25,14 @@ public class Categoria {
     }
 
     public Categoria(String nombre) {
-        this.nombre = nombre;
+        setNombre(nombre);
+    }
+
+    public void setNombre(String nombre) {
+        if (nombre == null || nombre.isBlank()) {
+            throw new ReglaNegocioException("El nombre de la categoría no puede estar vacío");
+        }
+        this.nombre = nombre.trim();
     }
 
     public Long getIdCategoria() {

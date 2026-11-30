@@ -8,6 +8,9 @@ public enum Turno {
 
     /** Determina el turno que corresponde a una hora del día. */
     public static Turno deHora(LocalTime hora) {
+        if (hora == null) {
+            return MANANA;
+        }
         int h = hora.getHour();
         if (h < 15) {
             return MANANA;

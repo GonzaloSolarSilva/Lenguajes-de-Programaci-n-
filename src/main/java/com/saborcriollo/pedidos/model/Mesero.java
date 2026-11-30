@@ -27,10 +27,18 @@ public class Mesero extends Usuario {
         this.turno = turno;
     }
 
-    /** Abre un pedido nuevo para la mesa indicada y la marca como ocupada. */
+    /** Abre un pedido nuevo para la mesa indicada y la marca como ocupada.
+     * Asigna el turno de trabajo del mesero; si no está definido, calcula el turno según la hora actual. */
     public Pedido registrarPedido(Mesa mesa) {
+        return registrarPedido(mesa, this.turno);
+    }
+
+    /** Abre un pedido nuevo especificando un turno o recurriendo al turno del mesero / hora actual. */
+    public Pedido registrarPedido(Mesa mesa, Turno turnoEspecifico) {
         mesa.ocupar();
-        return new Pedido(mesa, this, Turno.deHora(LocalTime.now()));
+        Turno turnoPedido = (turnoEspecifico != null) ? turnoEspecifico
+                : ((this.turno != null) ? this.turno : Turno.deHora(LocalTime.now()));
+        return new Pedido(mesa, this, turnoPedido);
     }
 
     @Override
@@ -40,5 +48,9 @@ public class Mesero extends Usuario {
 
     public Turno getTurno() {
         return turno;
+    }
+
+    public void setTurno(Turno turno) {
+        this.turno = turno;
     }
 }

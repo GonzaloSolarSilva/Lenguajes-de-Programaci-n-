@@ -1,0 +1,365 @@
+<div class="dashboard-page">
+  <!-- Cabecera de Bienvenida y Estado del Turno -->
+  <header class="dashboard-header">
+    <div class="user-welcome">
+      <div class="role-pill-row">
+        <span class="role-pill">
+          {{ currentRole() }}
+        </span>
+        @if (currentUser()?.turno) {
+          <span class="turno-pill">
+            Turno: {{ currentUser()?.turno }}
+          </span>
+        }
+        @if (currentUser()?.estacion) {
+          <span class="estacion-pill">
+            Estación: {{ currentUser()?.estacion }}
+          </span>
+        }
+        <span class="date-pill">
+          Hoy: {{ '2026-11-30' | date: 'dd/MM/yyyy' }}
+        </span>
+      </div>
+      <h1>¡Hola, {{ currentUserName() }}!</h1>
+      <p class="welcome-desc">
+        Bienvenido al panel central de <strong>Sabor Criollo</strong>. Aquí supervisas la operación en vivo de comandas, mesas y facturación.
+      </p>
+    </div>
+
+    <div class="header-refresh-wrap">
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="cargarDashboard()"
+        [disabled]="isLoading()"
+        title="Refrescar métricas del dashboard"
+      >
+        <svg [class.spin]="isLoading()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        </svg>
+        <span>{{ isLoading() ? 'Actualizando...' : 'Refrescar Panel' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Tarjetas KPI / Indicadores Principales -->
+  <section class="kpis-grid" aria-label="Indicadores Operacionales en Vivo">
+    <!-- Mesas en Salón -->
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Ocupación de Mesas</span>
+        <div class="kpi-icon icon-tables">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+        </div>
+      </div>
+      <div class="kpi-val-row">
+        <span class="kpi-big-number">{{ mesasOcupadas() }} / {{ totalMesas() }}</span>
+        <span class="kpi-badge-pct">{{ porcentajeOcupacion() }}%</span>
+      </div>
+      <div class="kpi-progress">
+        <div class="kpi-fill fill-terracotta" [style.width.%]="porcentajeOcupacion()"></div>
+      </div>
+      <div class="kpi-footer-note">
+        <span>{{ mesasLibres() }} mesas libres en salón</span>
+      </div>
+    </div>
+
+    <!-- Pedidos Activos -->
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Comandas Activas</span>
+        <div class="kpi-icon icon-orders">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+          </svg>
+        </div>
+      </div>
+      <div class="kpi-val-row">
+        <span class="kpi-big-number">{{ pedidosActivos() }}</span>
+        <span class="kpi-badge-info">En proceso</span>
+      </div>
+      <div class="kpi-progress">
+        <div class="kpi-fill fill-warning" [style.width.%]="pedidosActivos() > 0 ? 75 : 0"></div>
+      </div>
+      <div class="kpi-footer-note">
+        <span>{{ pedidosEnCocina() }} en cocina &bull; {{ pedidosListos() }} listos</span>
+      </div>
+    </div>
+
+    <!-- Ventas de Hoy (Admin / Cajero) o Pedidos Listos (Mesero / Cocinero) -->
+    @if (isAdmin() || isCajero()) {
+      <div class="kpi-card highlight-glow">
+        <div class="kpi-top">
+          <span class="kpi-label">Ventas Registradas Hoy</span>
+          <div class="kpi-icon icon-sales">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="1" x2="12" y2="23"/>
+              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+            </svg>
+          </div>
+        </div>
+        <div class="kpi-val-row">
+          <span class="kpi-big-number text-terracotta">
+            S/ {{ ventasHoyMonto() | number: '1.2-2' }}
+          </span>
+        </div>
+        <div class="kpi-progress">
+          <div class="kpi-fill fill-success" style="width: 100%"></div>
+        </div>
+        <div class="kpi-footer-note">
+          <span>{{ ventasHoyCantidad() }} transacciones pagadas hoy</span>
+        </div>
+      </div>
+    } @else {
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Platos Listos para Salón</span>
+          <div class="kpi-icon icon-kitchen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 13.87A8 8 0 0 1 12 4a8 8 0 0 1 6 9.87"/>
+              <line x1="4" y1="20" x2="20" y2="20"/>
+            </svg>
+          </div>
+        </div>
+        <div class="kpi-val-row">
+          <span class="kpi-big-number">{{ pedidosListos() }}</span>
+          <span class="kpi-badge-ready">Por Servir</span>
+        </div>
+        <div class="kpi-progress">
+          <div class="kpi-fill fill-success" [style.width.%]="pedidosListos() > 0 ? 100 : 0"></div>
+        </div>
+        <div class="kpi-footer-note">
+          <span>Notificar a meseros para despacho</span>
+        </div>
+      </div>
+    }
+
+    <!-- Insumos en Alerta o Mesas Libres -->
+    <div class="kpi-card" [class.kpi-card-danger]="insumosCriticos() > 0">
+      <div class="kpi-top">
+        <span class="kpi-label">Alertas de Stock</span>
+        <div class="kpi-icon" [class.icon-alert]="insumosCriticos() > 0" [class.icon-ok]="insumosCriticos() === 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+        </div>
+      </div>
+      <div class="kpi-val-row">
+        <span class="kpi-big-number" [class.text-danger]="insumosCriticos() > 0">
+          {{ insumosCriticos() }}
+        </span>
+        <span class="kpi-badge-alert" [class.badge-ok]="insumosCriticos() === 0">
+          {{ insumosCriticos() > 0 ? 'Bajo Mínimo' : 'Nivel Seguro' }}
+        </span>
+      </div>
+      <div class="kpi-progress">
+        <div
+          class="kpi-fill"
+          [class.fill-danger]="insumosCriticos() > 0"
+          [class.fill-success]="insumosCriticos() === 0"
+          [style.width.%]="insumosCriticos() > 0 ? 100 : 20"
+        ></div>
+      </div>
+      <div class="kpi-footer-note">
+        @if (insumosCriticos() > 0) {
+          <a routerLink="/inventario" class="link-action">Ver insumos críticos &rarr;</a>
+        } @else {
+          <span>Bodega en niveles óptimos</span>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Gráficos de Operación -->
+  <div class="dashboard-analytics-row">
+    <!-- Gráfico: Distribución de Pedidos por Estado -->
+    <section class="analytics-panel">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="20" x2="18" y2="10"/>
+            <line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+          <h2>Flujo y Estado de Comandas</h2>
+        </div>
+        <span class="panel-badge">{{ pedidos().length }} pedidos totales</span>
+      </div>
+
+      <div class="bars-chart-container">
+        @for (item of distribucionPedidos(); track item.estado) {
+          <div class="chart-item">
+            <div class="chart-item-labels">
+              <span class="chart-item-name">{{ item.label }}</span>
+              <span class="chart-item-val">
+                <strong>{{ item.count }}</strong> ({{ item.pct }}%)
+              </span>
+            </div>
+            <div class="chart-bar-track">
+              <div
+                class="chart-bar-fill {{ item.colorClass }}"
+                [style.width.%]="item.pct"
+              ></div>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Gráfico / Widget: Estado del Salón -->
+    <section class="analytics-panel">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 2a10 10 0 0 1 10 10"/>
+          </svg>
+          <h2>Ocupación del Salón</h2>
+        </div>
+        <a routerLink="/mesas" class="panel-link">Ver Salón &rarr;</a>
+      </div>
+
+      <div class="occupancy-display">
+        <div class="donut-chart-box">
+          <svg viewBox="0 0 36 36" class="circular-chart">
+            <path
+              class="circle-bg"
+              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+            />
+            <path
+              class="circle-fill"
+              [attr.stroke-dasharray]="porcentajeOcupacion() + ', 100'"
+              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+            />
+            <text x="18" y="20.35" class="percentage-text">{{ porcentajeOcupacion() }}%</text>
+          </svg>
+        </div>
+
+        <div class="occupancy-legend">
+          <div class="legend-row">
+            <span class="legend-dot dot-occupied"></span>
+            <span class="legend-label">Mesas Ocupadas:</span>
+            <strong>{{ mesasOcupadas() }} mesas</strong>
+          </div>
+          <div class="legend-row">
+            <span class="legend-dot dot-free"></span>
+            <span class="legend-label">Mesas Disponibles:</span>
+            <strong>{{ mesasLibres() }} mesas</strong>
+          </div>
+          <div class="legend-row">
+            <span class="legend-dot dot-total"></span>
+            <span class="legend-label">Capacidad Total:</span>
+            <strong>18 mesas</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Pedidos Recientes -->
+  <section class="recent-orders-card">
+    <div class="card-title-row">
+      <div>
+        <h2>Pedidos Recientes</h2>
+        <p class="card-subtitle">Últimas comandas registradas en el sistema en tiempo real.</p>
+      </div>
+      <a routerLink="/pedidos" class="btn-view-all">
+        <span>Ver Todos los Pedidos</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </a>
+    </div>
+
+    @if (pedidosRecientes().length === 0) {
+      <div class="empty-orders">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <p>No hay pedidos registrados en el sistema actualmente.</p>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="dashboard-table">
+          <thead>
+            <tr>
+              <th>Comanda</th>
+              <th>Mesa</th>
+              <th>Mesero</th>
+              <th>Turno</th>
+              <th>Hora</th>
+              <th>Platos</th>
+              <th>Total</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of pedidosRecientes(); track p.idPedido) {
+              <tr>
+                <td class="cell-id">
+                  <a [routerLink]="['/pedidos']" [queryParams]="{ id: p.idPedido }" class="order-link">
+                    #{{ p.idPedido }}
+                  </a>
+                </td>
+                <td class="cell-mesa">
+                  <span class="mesa-badge">Mesa {{ p.numeroMesa }}</span>
+                </td>
+                <td class="cell-mesero">{{ p.mesero }}</td>
+                <td>
+                  <span class="badge-turno" [class]="getTurnoBadgeClass(p.turno)">
+                    {{ p.turno }}
+                  </span>
+                </td>
+                <td class="cell-time">{{ p.fechaHora | date: 'HH:mm' }}</td>
+                <td class="cell-detalles">{{ p.detalles.length }} plato(s)</td>
+                <td class="cell-total font-bold text-terracotta">
+                  S/ {{ p.total | number: '1.2-2' }}
+                </td>
+                <td>
+                  <span class="badge-status" [class]="getEstadoClass(p.estado)">
+                    {{ p.estado }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <!-- Módulos Disponibles para el Rol -->
+  <section class="modules-section">
+    <div class="section-heading">
+      <h2>Accesos Rápidos Habilitados</h2>
+      <p>Módulos autorizados para tu estación y perfil operacional.</p>
+    </div>
+
+    <div class="modules-grid">
+      @for (item of availableModules(); track item.route) {
+        @if (item.route !== '/inicio') {
+          <a [routerLink]="item.route" class="module-card">
+            <div class="mod-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+              </svg>
+            </div>
+            <div class="mod-body">
+              <h3>{{ item.label }}</h3>
+              <p>{{ item.description }}</p>
+            </div>
+          </a>
+        }
+      }
+    </div>
+  </section>
+</div>

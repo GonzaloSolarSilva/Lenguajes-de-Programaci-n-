@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgSus" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2a202a"/>
+      <stop offset="100%" stop-color="#140d14"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" rx="12" fill="url(#bgSus)"/>
+  <!-- Copa de cristal -->
+  <path d="M 160 140 C 160 180 195 200 195 220 L 195 235 L 180 238 L 220 238 L 205 235 L 205 220 C 205 200 240 180 240 140 Z" fill="rgba(255,255,255,0.15)" stroke="#94a3b8" stroke-width="2"/>
+  <!-- Capa Manjar Blanco de Yemas -->
+  <path d="M 162 165 C 165 185 195 196 200 196 C 205 196 235 185 238 165 Z" fill="#d97706"/>
+  <!-- Capa Merengue al Oporto con Canela -->
+  <path d="M 160 142 Q 170 120 185 130 Q 200 110 215 130 Q 230 120 240 142 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <circle cx="200" cy="118" r="8" fill="#f8fafc"/>
+  <!-- Llovizna de canela molida -->
+  <circle cx="185" cy="126" r="1.5" fill="#78350f"/>
+  <circle cx="198" cy="122" r="1.5" fill="#78350f"/>
+  <circle cx="210" cy="128" r="1.5" fill="#78350f"/>
+  <circle cx="200" cy="132" r="1.5" fill="#78350f"/>
+  <text x="200" y="265" text-anchor="middle" fill="#fbbf24" font-family="'Plus Jakarta Sans', sans-serif" font-size="14" font-weight="700">SUSPIRO A LA LIMEÑA</text>
+</svg>
