@@ -1,0 +1,556 @@
+<div class="inventario-page">
+  <!-- Cabecera del Módulo -->
+  <header class="page-header">
+    <div class="header-titles">
+      <div class="header-badge-row">
+        <span class="role-badge" [class.badge-admin]="isAdmin()" [class.badge-cocinero]="isCocinero()">
+          Rol Activo: {{ currentRole() }}
+        </span>
+        <span class="badge-module">Módulo Operativo &bull; Etapa 3.4</span>
+      </div>
+      <h1>Control de Inventario & Insumos</h1>
+      <p class="subtitle">
+        Supervisión de existencias en bodega, alertas de stock mínimo, reposición de insumos y recetas oficiales de la carta.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <div class="header-metrics">
+        <div class="metric-pill">
+          <span class="metric-num">{{ totalInsumos() }}</span>
+          <span class="metric-txt">Insumos Registrados</span>
+        </div>
+        <div class="metric-pill" [class.metric-pill-alert]="totalBajoMinimo() > 0">
+          <span class="metric-num">{{ totalBajoMinimo() }}</span>
+          <span class="metric-txt">Bajo Mínimo</span>
+        </div>
+        <div class="metric-pill metric-pill-success">
+          <span class="metric-num">{{ totalOptimos() }}</span>
+          <span class="metric-txt">Stock Óptimo</span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="cargarInsumos()"
+        [disabled]="isLoadingInsumos()"
+        title="Actualizar existencias"
+      >
+        <svg [class.spin]="isLoadingInsumos()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        </svg>
+        <span>{{ isLoadingInsumos() ? 'Actualizando...' : 'Refrescar' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Aviso de Rol para Cocinero -->
+  @if (isCocinero() && !isAdmin()) {
+    <div class="role-notice-banner">
+      <div class="notice-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="16" x2="12" y2="12"/>
+          <line x1="12" y1="8" x2="12.01" y2="8"/>
+        </svg>
+      </div>
+      <div class="notice-text">
+        <strong>Modo Consulta para Cocina:</strong>
+        Puedes supervisar las existencias y recetas de cada plato. La autorización para ingresar reposiciones físicas de compras corresponde al rol Administrador.
+      </div>
+    </div>
+  }
+
+  <!-- Pestañas de Navegación -->
+  <nav class="nav-tabs" aria-label="Pestañas de Inventario">
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'insumos'"
+      (click)="activeTab.set('insumos')"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+        <line x1="12" y1="22.08" x2="12" y2="12"/>
+      </svg>
+      <span>Insumos & Bodega</span>
+      @if (totalBajoMinimo() > 0) {
+        <span class="tab-badge alert-badge">{{ totalBajoMinimo() }}</span>
+      }
+    </button>
+
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'recetas'"
+      (click)="activeTab.set('recetas')"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+      </svg>
+      <span>Consulta de Recetas</span>
+      <span class="tab-badge">{{ productos().length }}</span>
+    </button>
+  </nav>
+
+  <!-- CONTENIDO: PESTAÑA INSUMOS -->
+  @if (activeTab() === 'insumos') {
+    <section class="tab-content" aria-labelledby="insumos-heading">
+      <!-- Barra de Filtros y Búsqueda -->
+      <div class="filters-panel">
+        <div class="search-input-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input
+            type="text"
+            placeholder="Buscar insumo por nombre o unidad (ej: Pescado, kg, Papa)..."
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)"
+            class="search-input"
+          />
+          @if (searchQuery()) {
+            <button type="button" class="clear-search" (click)="searchQuery.set('')" title="Borrar búsqueda">
+              &times;
+            </button>
+          }
+        </div>
+
+        <div class="filters-buttons">
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active]="!filterOnlyAlerts()"
+            (click)="filterOnlyAlerts.set(false)"
+          >
+            Todos ({{ totalInsumos() }})
+          </button>
+          <button
+            type="button"
+            class="filter-chip chip-alert"
+            [class.active]="filterOnlyAlerts()"
+            (click)="toggleAlertasFilter()"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <span>Alertas de Stock Bajo Mínimo ({{ totalBajoMinimo() }})</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Banner de alerta si hay insumos bajo mínimo y no está filtrado -->
+      @if (totalBajoMinimo() > 0 && !filterOnlyAlerts()) {
+        <div class="critical-warning-box">
+          <div class="warning-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <div class="warning-body">
+            <h4>Atención Requerida en Bodega</h4>
+            <p>
+              Existen <strong>{{ totalBajoMinimo() }} insumos</strong> con existencias inferiores al stock mínimo de seguridad.
+              Es necesario registrar reposiciones para asegurar la preparación continua de platos en cocina.
+            </p>
+          </div>
+          <button type="button" class="btn-warning-action" (click)="filterOnlyAlerts.set(true)">
+            Ver Insumos Críticos
+          </button>
+        </div>
+      }
+
+      <!-- Grid de Insumos -->
+      @if (isLoadingInsumos()) {
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Consultando existencias de insumos en bodega...</p>
+        </div>
+      } @else if (insumosFiltrados().length === 0) {
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+            <line x1="12" y1="22.08" x2="12" y2="12"/>
+          </svg>
+          <h3>No se encontraron insumos</h3>
+          <p>
+            @if (filterOnlyAlerts()) {
+              No hay insumos por debajo del stock mínimo. Todo el inventario se encuentra en niveles normales.
+            } @else {
+              No hay insumos que coincidan con el término de búsqueda "{{ searchQuery() }}".
+            }
+          </p>
+          @if (filterOnlyAlerts() || searchQuery()) {
+            <button
+              type="button"
+              class="btn-reset-filters"
+              (click)="filterOnlyAlerts.set(false); searchQuery.set('')"
+            >
+              Restablecer Filtros
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="insumos-grid">
+          @for (insumo of insumosFiltrados(); track insumo.idInsumo) {
+            <div class="insumo-card" [class.card-bajo-minimo]="insumo.bajoMinimo">
+              <div class="insumo-card-header">
+                <div class="insumo-info-header">
+                  <span class="insumo-id">#{{ insumo.idInsumo }}</span>
+                  <h3 class="insumo-nombre">{{ insumo.nombre }}</h3>
+                </div>
+                <div class="status-indicator" [class.status-alert]="insumo.bajoMinimo">
+                  @if (insumo.bajoMinimo) {
+                    <span class="dot dot-alert"></span>
+                    <span class="status-txt">Bajo Mínimo</span>
+                  } @else {
+                    <span class="dot dot-ok"></span>
+                    <span class="status-txt">Óptimo</span>
+                  }
+                </div>
+              </div>
+
+              <div class="insumo-card-body">
+                <div class="stock-values-row">
+                  <div class="stock-box current-stock">
+                    <span class="val-label">Stock Actual</span>
+                    <div class="val-number">
+                      <span class="val-qty">{{ insumo.stockActual }}</span>
+                      <span class="val-unit">{{ insumo.unidadMedida }}</span>
+                    </div>
+                  </div>
+
+                  <div class="stock-divider">/</div>
+
+                  <div class="stock-box min-stock">
+                    <span class="val-label">Mínimo Requerido</span>
+                    <div class="val-number">
+                      <span class="val-qty">{{ insumo.stockMinimo }}</span>
+                      <span class="val-unit">{{ insumo.unidadMedida }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Barra de Nivel de Stock -->
+                <div class="stock-meter">
+                  <div class="meter-track">
+                    <div
+                      class="meter-fill"
+                      [class.fill-alert]="insumo.bajoMinimo"
+                      [style.width.%]="
+                        insumo.stockMinimo > 0
+                          ? (insumo.stockActual / (insumo.stockMinimo * 2) * 100 > 100
+                            ? 100
+                            : (insumo.stockActual / (insumo.stockMinimo * 2)) * 100)
+                          : 100
+                      "
+                    ></div>
+                  </div>
+                  <span class="meter-legend">
+                    {{ insumo.bajoMinimo ? 'Déficit de stock' : 'Stock seguro' }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="insumo-card-footer">
+                @if (isAdmin()) {
+                  <button
+                    type="button"
+                    class="btn-reponer"
+                    (click)="abrirModalReposicion(insumo)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="12" y1="5" x2="12" y2="19"/>
+                      <line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    <span>Reponer Stock</span>
+                  </button>
+                } @else {
+                  <div class="readonly-badge">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"/>
+                      <line x1="12" y1="16" x2="12" y2="12"/>
+                      <line x1="12" y1="8" x2="12.01" y2="8"/>
+                    </svg>
+                    <span>Consulta habilitada para Cocina</span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <!-- CONTENIDO: PESTAÑA RECETAS -->
+  @if (activeTab() === 'recetas') {
+    <section class="tab-content" aria-labelledby="recetas-heading">
+      <div class="recetas-layout">
+        <!-- Lista de Selección de Platos -->
+        <aside class="recetas-sidebar">
+          <div class="sidebar-header">
+            <h3>Platos de la Carta</h3>
+            <span class="count-badge">{{ productos().length }} platos</span>
+          </div>
+
+          <div class="dishes-list">
+            @for (p of productos(); track p.idProducto) {
+              <button
+                type="button"
+                class="dish-item-btn"
+                [class.selected]="p.idProducto === selectedProductoId()"
+                (click)="seleccionarProductoReceta(p.idProducto)"
+              >
+                <img
+                  [src]="getDishImage(p)"
+                  [alt]="p.nombre"
+                  class="dish-thumb"
+                  loading="lazy"
+                />
+                <div class="dish-item-info">
+                  <span class="dish-item-name">{{ p.nombre }}</span>
+                  <span class="dish-item-cat">{{ p.categoria }} &bull; S/ {{ p.precio | number: '1.2-2' }}</span>
+                </div>
+                <div class="item-arrow">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </div>
+              </button>
+            }
+          </div>
+        </aside>
+
+        <!-- Detalle de la Receta Seleccionada -->
+        <main class="receta-detail-card">
+          @if (selectedProducto()) {
+            <div class="receta-dish-banner">
+              <img
+                [src]="getDishImage(selectedProducto())"
+                [alt]="selectedProducto()?.nombre"
+                class="dish-banner-img"
+              />
+              <div class="dish-banner-content">
+                <span class="dish-banner-badge">{{ selectedProducto()?.categoria }}</span>
+                <h2>{{ selectedProducto()?.nombre }}</h2>
+                <p class="dish-desc">{{ selectedProducto()?.descripcion }}</p>
+                <div class="dish-meta">
+                  <span class="meta-tag">Precio Carta: <strong>S/ {{ selectedProducto()?.precio | number: '1.2-2' }}</strong></span>
+                  <span class="meta-tag">Estación: <strong>{{ selectedProducto()?.estacion }}</strong></span>
+                  <span class="meta-tag" [class.meta-ok]="selectedProducto()?.disponible">
+                    Estado: <strong>{{ selectedProducto()?.disponible ? 'Disponible' : 'Agotado' }}</strong>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="receta-items-section">
+              <div class="section-title-row">
+                <h3>Insumos e Ingredientes por Porción</h3>
+                <span class="items-count">{{ recetaItems().length }} insumos requeridos</span>
+              </div>
+
+              @if (isLoadingReceta()) {
+                <div class="loading-state-small">
+                  <div class="spinner"></div>
+                  <p>Cargando receta oficial...</p>
+                </div>
+              } @else if (recetaItems().length === 0) {
+                <div class="receta-empty">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                  </svg>
+                  <p>Este plato no tiene insumos ni recetas asociadas registradas en el backend.</p>
+                </div>
+              } @else {
+                <div class="table-responsive">
+                  <table class="receta-table">
+                    <thead>
+                      <tr>
+                        <th>Insumo</th>
+                        <th>Cant. Requerida</th>
+                        <th>Unidad</th>
+                        <th>Stock Actual en Bodega</th>
+                        <th>Disponibilidad</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of recetaItems(); track item.idInsumo) {
+                        @let stockRelacionado = getInsumoStockRelacionado(item.idInsumo);
+                        <tr>
+                          <td class="cell-insumo-name">
+                            <strong>{{ item.nombreInsumo }}</strong>
+                          </td>
+                          <td class="cell-cant">
+                            {{ item.cantidad }}
+                          </td>
+                          <td class="cell-unit">
+                            <span class="unit-badge">{{ item.unidadMedida }}</span>
+                          </td>
+                          <td class="cell-stock">
+                            @if (stockRelacionado) {
+                              <span [class.text-alert]="stockRelacionado.bajoMinimo">
+                                {{ stockRelacionado.stockActual }} {{ stockRelacionado.unidadMedida }}
+                              </span>
+                            } @else {
+                              <span class="text-muted">No sincronizado</span>
+                            }
+                          </td>
+                          <td>
+                            @if (stockRelacionado) {
+                              @if (stockRelacionado.stockActual >= item.cantidad) {
+                                <span class="badge-stock-ok">Disponible</span>
+                              } @else {
+                                <span class="badge-stock-deficit">Stock Insuficiente</span>
+                              }
+                            } @else {
+                              <span class="badge-stock-unknown">Desconocido</span>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="no-selection">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="16" x2="12" y2="12"/>
+                <line x1="12" y1="8" x2="12.01" y2="8"/>
+              </svg>
+              <p>Selecciona un plato de la lista para consultar su receta oficial e insumos requeridos.</p>
+            </div>
+          }
+        </main>
+      </div>
+    </section>
+  }
+
+  <!-- MODAL DE REPOSICIÓN DE STOCK -->
+  @if (selectedInsumoParaReponer()) {
+    <div class="modal-backdrop" (click)="cerrarModalReposicion()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <header class="modal-header">
+          <div class="modal-title-wrap">
+            <div class="modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                <line x1="12" y1="22.08" x2="12" y2="12"/>
+              </svg>
+            </div>
+            <div>
+              <h2>Reponer Stock de Insumo</h2>
+              <p class="modal-subtitle">Registro de compra o reabastecimiento en almacén.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            (click)="cerrarModalReposicion()"
+            [disabled]="isSubmittingReposicion()"
+            title="Cerrar ventana"
+          >
+            &times;
+          </button>
+        </header>
+
+        <div class="modal-body">
+          <div class="insumo-summary-box">
+            <div class="summary-col">
+              <span class="sum-label">Insumo</span>
+              <strong class="sum-val">{{ selectedInsumoParaReponer()?.nombre }}</strong>
+            </div>
+            <div class="summary-col">
+              <span class="sum-label">Stock Actual</span>
+              <strong class="sum-val">
+                {{ selectedInsumoParaReponer()?.stockActual }} {{ selectedInsumoParaReponer()?.unidadMedida }}
+              </strong>
+            </div>
+            <div class="summary-col">
+              <span class="sum-label">Stock Mínimo</span>
+              <strong class="sum-val">
+                {{ selectedInsumoParaReponer()?.stockMinimo }} {{ selectedInsumoParaReponer()?.unidadMedida }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="cantReponer" class="form-label">
+              Cantidad a Añadir ({{ selectedInsumoParaReponer()?.unidadMedida }}):
+            </label>
+            <div class="input-with-unit">
+              <input
+                id="cantReponer"
+                type="number"
+                min="0.001"
+                step="any"
+                placeholder="Ejemplo: 10.5"
+                [ngModel]="cantidadReponer()"
+                (ngModelChange)="cantidadReponer.set($event)"
+                class="form-input"
+                [disabled]="isSubmittingReposicion()"
+                autofocus
+              />
+              <span class="input-unit-tag">{{ selectedInsumoParaReponer()?.unidadMedida }}</span>
+            </div>
+            <span class="field-hint">
+              Ingresa el volumen o peso exacto recibido del proveedor.
+            </span>
+          </div>
+
+          @if (nuevoStockEstimado() !== null) {
+            <div class="new-stock-preview">
+              <span class="preview-label">Nuevo Stock Proyectado:</span>
+              <strong class="preview-amount">
+                {{ nuevoStockEstimado() }} {{ selectedInsumoParaReponer()?.unidadMedida }}
+              </strong>
+            </div>
+          }
+        </div>
+
+        <footer class="modal-footer">
+          <button
+            type="button"
+            class="btn-cancel"
+            (click)="cerrarModalReposicion()"
+            [disabled]="isSubmittingReposicion()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn-submit"
+            (click)="confirmarReposicion()"
+            [disabled]="isSubmittingReposicion() || !cantidadReponer() || (cantidadReponer() || 0) <= 0"
+          >
+            @if (isSubmittingReposicion()) {
+              <div class="spinner-small"></div>
+              <span>Registrando Reposición...</span>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span>Confirmar Reposición</span>
+            }
+          </button>
+        </footer>
+      </div>
+    </div>
+  }
+</div>

@@ -1,0 +1,290 @@
+<div class="modal-backdrop" (click)="cerrar()">
+  <div class="modal-container" (click)="$event.stopPropagation()">
+
+    <!-- Encabezado del Modal -->
+    <div class="modal-header">
+      <div class="header-info">
+        <div class="header-badges">
+          <span class="table-badge">Mesa #{{ pedido.numeroMesa }}</span>
+          <span class="order-id">Pedido #{{ pedido.idPedido }}</span>
+          <span class="status-badge" [ngClass]="getEstadoBadgeClass(pedido.estado)">
+            {{ pedido.estado }}
+          </span>
+        </div>
+        <div class="meta-row">
+          <span><strong>Mesero:</strong> {{ pedido.mesero }}</span>
+          <span>&bull;</span>
+          <span><strong>Turno:</strong> {{ pedido.turno }}</span>
+          <span>&bull;</span>
+          <span><strong>Hora:</strong> {{ pedido.fechaHora | date:'shortTime' }}</span>
+        </div>
+      </div>
+      <button class="close-btn" (click)="cerrar()" title="Cerrar ventana">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Mensaje de Error en Operación -->
+    @if (errorMessage()) {
+      <div class="modal-error-banner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <!-- Aviso si el pedido ya no es modificable -->
+    @if (!isModificable) {
+      <div class="locked-banner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        <span>
+          El pedido se encuentra en estado <strong>{{ pedido.estado }}</strong>.
+          La comanda está cerrada para adiciones o modificaciones.
+        </span>
+      </div>
+    }
+
+    <!-- Contenido Principal: Lista de Platos en la Comanda -->
+    <div class="modal-body">
+      <div class="items-section">
+        <h3>Detalles de la Comanda ({{ pedido.detalles.length }} ítems)</h3>
+
+        @if (pedido.detalles.length === 0) {
+          <div class="empty-items">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+              <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+            </svg>
+            <p>La comanda aún no tiene productos registrados.</p>
+            @if (isModificable && canManagePedido) {
+              <small>Utiliza el formulario inferior para agregar los platos ordenados por los comensales.</small>
+            }
+          </div>
+        } @else {
+          <div class="items-table-wrapper">
+            <table class="items-table">
+              <thead>
+                <tr>
+                  <th>Plato / Bebida</th>
+                  <th class="text-center">Cant.</th>
+                  <th class="text-right">P. Unitario</th>
+                  <th class="text-right">Subtotal</th>
+                  @if (isModificable && canManagePedido) {
+                    <th class="text-center">Acción</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of pedido.detalles; track d.idDetalle) {
+                  <tr>
+                    <td>
+                      <div class="dish-item-cell">
+                        <img
+                          [src]="getDishImage(d.producto)"
+                          [alt]="d.producto"
+                          (error)="onImgError($event)"
+                          class="dish-table-thumb"
+                          loading="lazy"
+                        />
+                        <div class="dish-title-wrapper">
+                          <div class="dish-title">{{ d.producto }}</div>
+                          @if (d.observacion) {
+                            <div class="dish-obs">
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                              </svg>
+                              <span>Obs: {{ d.observacion }}</span>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    </td>
+                    <td class="text-center">
+                      @if (isModificable && canManagePedido) {
+                        <div class="quantity-control">
+                          <button
+                            type="button"
+                            class="qty-btn"
+                            (click)="modificarCantidad(d, -1)"
+                            [disabled]="isSubmitting()"
+                            title="Disminuir"
+                          >-</button>
+                          <span class="qty-num">{{ d.cantidad }}</span>
+                          <button
+                            type="button"
+                            class="qty-btn"
+                            (click)="modificarCantidad(d, 1)"
+                            [disabled]="isSubmitting()"
+                            title="Aumentar"
+                          >+</button>
+                        </div>
+                      } @else {
+                        <span class="qty-static">{{ d.cantidad }}</span>
+                      }
+                    </td>
+                    <td class="text-right">S/ {{ d.precioUnitario | number:'1.2-2' }}</td>
+                    <td class="text-right dish-subtotal">S/ {{ d.subtotal | number:'1.2-2' }}</td>
+                    @if (isModificable && canManagePedido) {
+                      <td class="text-center">
+                        <button
+                          type="button"
+                          class="delete-item-btn"
+                          (click)="eliminarItem(d)"
+                          [disabled]="isSubmitting()"
+                          title="Retirar plato de comanda"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="3 6 5 6 21 6"/>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                          </svg>
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+
+      <!-- Formulario para Agregar Platos (Solo si estado RECIBIDO y rol autorizado) -->
+      @if (isModificable && canManagePedido) {
+        <div class="add-dish-form">
+          <h4>Agregar Producto a la Comanda</h4>
+          <div class="form-row">
+            <div class="field-product">
+              <label>Seleccionar Plato o Bebida</label>
+              <div class="select-with-preview">
+                @if (getSelectedProduct(); as selProd) {
+                  <img
+                    [src]="getDishImage(selProd)"
+                    [alt]="selProd.nombre"
+                    (error)="onImgError($event)"
+                    class="dish-select-thumb"
+                    title="Foto de {{ selProd.nombre }}"
+                  />
+                }
+                <select [ngModel]="selectedProductoId()" (ngModelChange)="selectedProductoId.set($event)" [disabled]="isSubmitting()">
+                  @for (prod of productos(); track prod.idProducto) {
+                    <option [ngValue]="prod.idProducto">
+                      {{ prod.nombre }} &bull; S/ {{ prod.precio | number:'1.2-2' }} ({{ prod.categoria }})
+                    </option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div class="field-quantity">
+              <label>Cantidad</label>
+              <input
+                type="number"
+                min="1"
+                max="99"
+                [ngModel]="cantidad()"
+                (ngModelChange)="cantidad.set($event)"
+                [disabled]="isSubmitting()"
+              />
+            </div>
+
+            <div class="field-obs">
+              <label>Observaciones de Cocina (opcional)</label>
+              <input
+                type="text"
+                placeholder="ej. sin ají, término medio..."
+                [ngModel]="observacion()"
+                (ngModelChange)="observacion.set($event)"
+                maxlength="200"
+                [disabled]="isSubmitting()"
+                (keyup.enter)="agregarItem()"
+              />
+            </div>
+
+            <div class="field-btn">
+              <button
+                type="button"
+                class="btn-add-dish"
+                (click)="agregarItem()"
+                [disabled]="isSubmitting() || !selectedProductoId() || cantidad() <= 0"
+              >
+                @if (isSubmitting()) {
+                  <span>Agregando...</span>
+                } @else {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  <span>Agregar</span>
+                }
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Pie del Modal: Total y Botones de Acción de Estados -->
+    <div class="modal-footer">
+      <div class="total-box">
+        <span class="total-label">Total Confirmado por Backend:</span>
+        <span class="total-amount">S/ {{ pedido.total | number:'1.2-2' }}</span>
+      </div>
+
+      <div class="footer-actions">
+        <button type="button" class="btn-cancel" (click)="cerrar()">
+          Cerrar
+        </button>
+
+        @if (isModificable && canManagePedido) {
+          <button
+            type="button"
+            class="btn-danger-outline"
+            (click)="cancelarPedido()"
+            [disabled]="isSubmitting()"
+            title="Cancelar comanda y liberar mesa"
+          >
+            Cancelar Pedido
+          </button>
+
+          <button
+            type="button"
+            class="btn-send-kitchen"
+            (click)="enviarACocina()"
+            [disabled]="isSubmitting() || pedido.detalles.length === 0"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 2v20M14 2v6a3 3 0 0 0 6 0V2M6 2v7a3 3 0 0 0 3 3v10M6 2a3 3 0 0 1 3 3v4"/>
+            </svg>
+            <span>Enviar a Cocina</span>
+          </button>
+        }
+
+        @if (pedido.estado === 'LISTO' && canManagePedido) {
+          <button
+            type="button"
+            class="btn-mark-served"
+            (click)="servirPedido()"
+            [disabled]="isSubmitting()"
+            title="Marcar platos como entregados a la mesa"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+              <polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+            <span>Marcar como Servido</span>
+          </button>
+        }
+      </div>
+    </div>
+
+  </div>
+</div>

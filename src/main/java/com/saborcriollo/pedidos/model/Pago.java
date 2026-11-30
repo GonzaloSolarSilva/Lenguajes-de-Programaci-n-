@@ -3,6 +3,7 @@ package com.saborcriollo.pedidos.model;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import com.saborcriollo.pedidos.exception.ReglaNegocioException;
 import com.saborcriollo.pedidos.model.enums.MetodoPago;
 
 import jakarta.persistence.Column;
@@ -49,6 +50,18 @@ public class Pago {
     }
 
     public Pago(Pedido pedido, Cajero cajero, MetodoPago metodoPago, BigDecimal monto) {
+        if (pedido == null) {
+            throw new ReglaNegocioException("El pedido es obligatorio para registrar el pago");
+        }
+        if (cajero == null) {
+            throw new ReglaNegocioException("El cajero es obligatorio para registrar el pago");
+        }
+        if (metodoPago == null) {
+            throw new ReglaNegocioException("El método de pago es obligatorio");
+        }
+        if (monto == null || monto.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ReglaNegocioException("El monto del pago debe ser mayor que cero");
+        }
         this.pedido = pedido;
         this.cajero = cajero;
         this.metodoPago = metodoPago;

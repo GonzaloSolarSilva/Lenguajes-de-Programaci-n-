@@ -70,6 +70,15 @@ public class Pedido {
     }
 
     public Pedido(Mesa mesa, Mesero mesero, Turno turno) {
+        if (mesa == null) {
+            throw new ReglaNegocioException("La mesa es obligatoria para abrir un pedido");
+        }
+        if (mesero == null) {
+            throw new ReglaNegocioException("El mesero es obligatorio para abrir un pedido");
+        }
+        if (turno == null) {
+            throw new ReglaNegocioException("El turno es obligatorio para abrir un pedido");
+        }
         this.mesa = mesa;
         this.mesero = mesero;
         this.turno = turno;
@@ -87,9 +96,33 @@ public class Pedido {
 
     /** Agrega una línea al pedido y recalcula el total. */
     public void agregarDetalle(DetallePedido detalle) {
+        if (detalle == null) {
+            throw new ReglaNegocioException("El detalle del pedido no puede ser nulo");
+        }
         verificarModificable();
         detalles.add(detalle);
         detalle.setPedido(this);
+        calcularTotal();
+    }
+
+    /** Modifica la cantidad y observación de un detalle existente y recalcula el total. */
+    public void modificarDetalle(Long idDetalle, int nuevaCantidad, String nuevaObservacion) {
+        verificarModificable();
+        DetallePedido detalle = detalles.stream()
+                .filter(d -> d.getIdDetalle() != null && d.getIdDetalle().equals(idDetalle))
+                .findFirst()
+                .orElseThrow(() -> new ReglaNegocioException("No se encontró el detalle #" + idDetalle + " en este pedido"));
+        detalle.actualizarCantidadYObservacion(nuevaCantidad, nuevaObservacion);
+        calcularTotal();
+    }
+
+    /** Elimina un detalle del pedido y recalcula el total. */
+    public void eliminarDetalle(Long idDetalle) {
+        verificarModificable();
+        boolean removido = detalles.removeIf(d -> d.getIdDetalle() != null && d.getIdDetalle().equals(idDetalle));
+        if (!removido) {
+            throw new ReglaNegocioException("No se encontró el detalle #" + idDetalle + " en este pedido");
+        }
         calcularTotal();
     }
 
@@ -103,6 +136,9 @@ public class Pedido {
 
     /** Cambia el estado respetando las transiciones permitidas. */
     public void cambiarEstado(EstadoPedido nuevo) {
+        if (nuevo == null) {
+            throw new ReglaNegocioException("El nuevo estado no puede ser nulo");
+        }
         if (!estado.puedePasarA(nuevo)) {
             throw new ReglaNegocioException(
                     "No se puede pasar el pedido de " + estado + " a " + nuevo);

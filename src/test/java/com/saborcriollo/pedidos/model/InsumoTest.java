@@ -32,6 +32,22 @@ class InsumoTest {
     }
 
     @Test
+    void descontarCantidadCeroONulaLanzaExcepcion() {
+        Insumo insumo = pescado();
+        assertThrows(ReglaNegocioException.class, () -> insumo.descontarStock(BigDecimal.ZERO));
+        assertThrows(ReglaNegocioException.class, () -> insumo.descontarStock(new BigDecimal("-1.000")));
+        assertThrows(ReglaNegocioException.class, () -> insumo.descontarStock(null));
+    }
+
+    @Test
+    void descontarCantidadExactaDejaStockEnCero() {
+        Insumo insumo = pescado();
+        insumo.descontarStock(new BigDecimal("5.000"));
+        assertEquals(0, BigDecimal.ZERO.compareTo(insumo.getStockActual()));
+        assertTrue(insumo.estaBajoMinimo());
+    }
+
+    @Test
     void reponerStockSumaYDetectaStockMinimo() {
         Insumo insumo = pescado();
         insumo.descontarStock(new BigDecimal("4.500"));
@@ -43,5 +59,20 @@ class InsumoTest {
     @Test
     void reponerCantidadNoPositivaFalla() {
         assertThrows(ReglaNegocioException.class, () -> pescado().reponerStock(BigDecimal.ZERO));
+        assertThrows(ReglaNegocioException.class, () -> pescado().reponerStock(new BigDecimal("-2.000")));
+        assertThrows(ReglaNegocioException.class, () -> pescado().reponerStock(null));
+    }
+
+    @Test
+    void stockIgualAlMinimoSeConsideraBajoMinimo() {
+        Insumo insumo = new Insumo("Sal", "kg", new BigDecimal("1.000"), new BigDecimal("1.000"));
+        assertTrue(insumo.estaBajoMinimo());
+    }
+
+    @Test
+    void hayStockConCantidadNulaONegativaRetornaFalso() {
+        Insumo insumo = pescado();
+        assertFalse(insumo.hayStock(null));
+        assertFalse(insumo.hayStock(new BigDecimal("-1.000")));
     }
 }

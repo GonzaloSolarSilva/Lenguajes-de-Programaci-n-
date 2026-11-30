@@ -6,11 +6,26 @@ import java.time.LocalDateTime;
 import com.saborcriollo.pedidos.model.Pago;
 import com.saborcriollo.pedidos.model.enums.MetodoPago;
 
-public record PagoResponse(Long idPago, Long idPedido, MetodoPago metodoPago,
-                           BigDecimal monto, LocalDateTime fechaHora) {
-
+public record PagoResponse(
+        Long idPago,
+        Long idPedido,
+        Long idCajero,
+        String cajero,
+        MetodoPago metodoPago,
+        BigDecimal monto,
+        LocalDateTime fechaHora
+) {
     public static PagoResponse from(Pago p) {
-        return new PagoResponse(p.getIdPago(), p.getPedido().getIdPedido(), p.getMetodoPago(),
-                p.getMonto(), p.getFechaHora());
+        Long idCaj = p.getCajero() != null ? p.getCajero().getIdUsuario() : null;
+        String nomCaj = p.getCajero() != null ? p.getCajero().getNombreCompleto() : null;
+        return new PagoResponse(
+                p.getIdPago(),
+                p.getPedido().getIdPedido(),
+                idCaj,
+                nomCaj,
+                p.getMetodoPago(),
+                p.getMonto(),
+                p.getFechaHora()
+        );
     }
 }

@@ -1,0 +1,326 @@
+<div class="cocina-page">
+
+  <!-- ENCABEZADO Y CONTROLES KDS -->
+  <div class="page-header">
+    <div class="header-titles">
+      <div class="role-badge">KDS Cocina &bull; Sincronización en Tiempo Real</div>
+      <h1>Comandas en Cocina & Despacho</h1>
+      <p class="subtitle">Control de pedidos entrantes, tiempos de cocción y entrega de platos al salón.</p>
+    </div>
+
+    <!-- Barra de Herramientas y Métricas Rápidas -->
+    <div class="toolbar">
+      <div class="kds-metrics">
+        <span class="metric-chip chip-recibido">
+          Recibidos: <strong>{{ recibidos().length }}</strong>
+        </span>
+        <span class="metric-chip chip-preparacion">
+          En Preparación: <strong>{{ enPreparacion().length }}</strong>
+        </span>
+        <span class="metric-chip chip-listo">
+          Listos: <strong>{{ listos().length }}</strong>
+        </span>
+      </div>
+
+      <div class="auto-refresh-toggle">
+        <label class="switch" title="Activar/desactivar actualización automática cada 10s">
+          <input type="checkbox" [checked]="autoRefresh()" (change)="toggleAutoRefresh()"/>
+          <span class="slider"></span>
+        </label>
+        <span class="auto-label">Auto (10s)</span>
+      </div>
+
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="cargarPedidos(true)"
+        [disabled]="isLoading()"
+        title="Sincronizar comandas con el backend ahora"
+      >
+        <svg [class.rotating]="isLoading()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        </svg>
+        <span>{{ isLoading() ? 'Sincronizando...' : 'Actualizar' }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- TABLERO KANBAN DE COCINA (3 COLUMNAS) -->
+  <div class="kanban-board">
+
+    <!-- COLUMNA 1: RECIBIDO (NUEVAS COMANDAS) -->
+    <div class="kanban-col col-recibido">
+      <div class="col-header">
+        <div class="col-title">
+          <span class="col-dot dot-recibido"></span>
+          <h2>Recibidos</h2>
+          <span class="col-badge">{{ recibidos().length }}</span>
+        </div>
+        <p class="col-sub">Comandas abiertas esperando inicio de cocina</p>
+      </div>
+
+      <div class="col-cards">
+        @if (recibidos().length === 0) {
+          <div class="empty-col">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+            </svg>
+            <p>No hay comandas entrantes pendientes.</p>
+          </div>
+        } @else {
+          @for (p of recibidos(); track p.idPedido) {
+            <div class="order-card card-recibido" [class.pulse-new]="isNewOrder(p.idPedido)">
+              @if (isNewOrder(p.idPedido)) {
+                <div class="new-order-ribbon">
+                  <span class="ribbon-dot"></span>
+                  <span>¡NUEVA COMANDA!</span>
+                </div>
+              }
+
+              <!-- Cabecera de la Comanda -->
+              <div class="card-header">
+                <div class="mesa-badge">Mesa #{{ p.numeroMesa }}</div>
+                <div class="order-meta-right">
+                  <span class="order-id">#{{ p.idPedido }}</span>
+                  <span class="order-time" [title]="p.fechaHora | date:'medium'">{{ p.fechaHora | date:'shortTime' }}</span>
+                </div>
+              </div>
+
+              <div class="order-waiter-row">
+                <span>Mesero: <strong>{{ p.mesero }}</strong></span>
+                <span class="time-elapsed">{{ getTimeElapsed(p.fechaHora) }}</span>
+              </div>
+
+              <!-- Lista de Platos y Observaciones -->
+              <div class="order-dishes">
+                @for (d of p.detalles; track d.idDetalle) {
+                  <div class="dish-item">
+                    <img
+                      [src]="getDishImage(d.producto)"
+                      [alt]="d.producto"
+                      (error)="onImgError($event)"
+                      class="dish-img-thumb"
+                    />
+                    <div class="dish-details">
+                      <div class="dish-name-row">
+                        <span class="dish-qty">{{ d.cantidad }}x</span>
+                        <span class="dish-name">{{ d.producto }}</span>
+                      </div>
+                      @if (d.observacion) {
+                        <div class="dish-obs-pill">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="8" x2="12" y2="12"/>
+                            <line x1="12" y1="16" x2="12.01" y2="16"/>
+                          </svg>
+                          <span>{{ d.observacion }}</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- Acción: Iniciar Preparación -->
+              <div class="card-action">
+                <button
+                  type="button"
+                  class="btn-action btn-start"
+                  (click)="avanzarPedido(p)"
+                  [disabled]="isAdvancing() === p.idPedido"
+                  title="Pasar a En Preparación"
+                >
+                  @if (isAdvancing() === p.idPedido) {
+                    <span class="spinner-small"></span>
+                    <span>Iniciando...</span>
+                  } @else {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                    <span>Iniciar Preparación</span>
+                  }
+                </button>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+
+    <!-- COLUMNA 2: EN PREPARACIÓN (EN FOGONES) -->
+    <div class="kanban-col col-preparacion">
+      <div class="col-header">
+        <div class="col-title">
+          <span class="col-dot dot-preparacion"></span>
+          <h2>En Preparación</h2>
+          <span class="col-badge">{{ enPreparacion().length }}</span>
+        </div>
+        <p class="col-sub">Platos en fogones, wok y estaciones de frío</p>
+      </div>
+
+      <div class="col-cards">
+        @if (enPreparacion().length === 0) {
+          <div class="empty-col">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M18 2v20M14 2v6a3 3 0 0 0 6 0V2M6 2v7a3 3 0 0 0 3 3v10M6 2a3 3 0 0 1 3 3v4"/>
+            </svg>
+            <p>No hay platos en preparación en este momento.</p>
+          </div>
+        } @else {
+          @for (p of enPreparacion(); track p.idPedido) {
+            <div class="order-card card-preparacion">
+              <!-- Cabecera de la Comanda -->
+              <div class="card-header">
+                <div class="mesa-badge">Mesa #{{ p.numeroMesa }}</div>
+                <div class="order-meta-right">
+                  <span class="order-id">#{{ p.idPedido }}</span>
+                  <span class="order-time">{{ p.fechaHora | date:'shortTime' }}</span>
+                </div>
+              </div>
+
+              <div class="order-waiter-row">
+                <span>Mesero: <strong>{{ p.mesero }}</strong></span>
+                <span class="time-elapsed text-amber">{{ getTimeElapsed(p.fechaHora) }}</span>
+              </div>
+
+              <!-- Lista de Platos y Observaciones -->
+              <div class="order-dishes">
+                @for (d of p.detalles; track d.idDetalle) {
+                  <div class="dish-item">
+                    <img
+                      [src]="getDishImage(d.producto)"
+                      [alt]="d.producto"
+                      (error)="onImgError($event)"
+                      class="dish-img-thumb"
+                    />
+                    <div class="dish-details">
+                      <div class="dish-name-row">
+                        <span class="dish-qty">{{ d.cantidad }}x</span>
+                        <span class="dish-name">{{ d.producto }}</span>
+                      </div>
+                      @if (d.observacion) {
+                        <div class="dish-obs-pill">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="8" x2="12" y2="12"/>
+                            <line x1="12" y1="16" x2="12.01" y2="16"/>
+                          </svg>
+                          <span>{{ d.observacion }}</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- Acción: Marcar como Listo -->
+              <div class="card-action">
+                <button
+                  type="button"
+                  class="btn-action btn-ready"
+                  (click)="avanzarPedido(p)"
+                  [disabled]="isAdvancing() === p.idPedido"
+                  title="Pasar a Listo en Pase de Cocina"
+                >
+                  @if (isAdvancing() === p.idPedido) {
+                    <span class="spinner-small"></span>
+                    <span>Guardando...</span>
+                  } @else {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                      <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                    <span>Marcar como Listo</span>
+                  }
+                </button>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+
+    <!-- COLUMNA 3: LISTO (EN PASE) -->
+    <div class="kanban-col col-listo">
+      <div class="col-header">
+        <div class="col-title">
+          <span class="col-dot dot-listo"></span>
+          <h2>Listos</h2>
+          <span class="col-badge">{{ listos().length }}</span>
+        </div>
+        <p class="col-sub">Platos terminados esperando retiro por mesero</p>
+      </div>
+
+      <div class="col-cards">
+        @if (listos().length === 0) {
+          <div class="empty-col">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 14 14"/>
+            </svg>
+            <p>No hay pedidos en espera en el pase de despacho.</p>
+          </div>
+        } @else {
+          @for (p of listos(); track p.idPedido) {
+            <div class="order-card card-listo">
+              <!-- Cabecera de la Comanda -->
+              <div class="card-header">
+                <div class="mesa-badge">Mesa #{{ p.numeroMesa }}</div>
+                <div class="order-meta-right">
+                  <span class="order-id">#{{ p.idPedido }}</span>
+                  <span class="order-time">{{ p.fechaHora | date:'shortTime' }}</span>
+                </div>
+              </div>
+
+              <div class="order-waiter-row">
+                <span>Mesero: <strong>{{ p.mesero }}</strong></span>
+                <span class="time-elapsed text-green">{{ getTimeElapsed(p.fechaHora) }}</span>
+              </div>
+
+              <!-- Lista de Platos y Observaciones -->
+              <div class="order-dishes">
+                @for (d of p.detalles; track d.idDetalle) {
+                  <div class="dish-item">
+                    <img
+                      [src]="getDishImage(d.producto)"
+                      [alt]="d.producto"
+                      (error)="onImgError($event)"
+                      class="dish-img-thumb"
+                    />
+                    <div class="dish-details">
+                      <div class="dish-name-row">
+                        <span class="dish-qty">{{ d.cantidad }}x</span>
+                        <span class="dish-name">{{ d.producto }}</span>
+                      </div>
+                      @if (d.observacion) {
+                        <div class="dish-obs-pill">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="8" x2="12" y2="12"/>
+                            <line x1="12" y1="16" x2="12.01" y2="16"/>
+                          </svg>
+                          <span>{{ d.observacion }}</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- Estado Informativo: En espera de mesero -->
+              <div class="card-ready-banner">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                  <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+                <span>Listo en pase &bull; Mesero debe marcar Servido</span>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+
+  </div>
+
+</div>

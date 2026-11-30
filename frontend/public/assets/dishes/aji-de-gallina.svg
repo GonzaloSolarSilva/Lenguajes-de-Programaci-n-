@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgAji" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2d2218"/>
+      <stop offset="100%" stop-color="#140f09"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" rx="12" fill="url(#bgAji)"/>
+  <!-- Plato hondo -->
+  <ellipse cx="200" cy="180" rx="135" ry="55" fill="#f8fafc" stroke="#e2e8f0" stroke-width="4"/>
+  <!-- Crema de Ají de Gallina espesa y dorada -->
+  <ellipse cx="215" cy="170" rx="80" ry="42" fill="#eab308"/>
+  <ellipse cx="215" cy="168" rx="72" ry="36" fill="#facc15"/>
+  <!-- Arroz blanco acompañamiento -->
+  <ellipse cx="130" cy="165" rx="36" ry="24" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <!-- Papa sancochada -->
+  <ellipse cx="180" cy="185" rx="22" ry="14" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/>
+  <!-- Decoración Huevo duro y aceituna botija -->
+  <ellipse cx="225" cy="155" rx="15" ry="10" fill="#ffffff" stroke="#fde047" stroke-width="3"/>
+  <circle cx="225" cy="155" r="6" fill="#f59e0b"/>
+  <ellipse cx="255" cy="165" rx="12" ry="8" fill="#581c87"/>
+  <text x="200" y="260" text-anchor="middle" fill="#facc15" font-family="'Plus Jakarta Sans', sans-serif" font-size="14" font-weight="700">AJÍ DE GALLINA CREMOSO</text>
+</svg>

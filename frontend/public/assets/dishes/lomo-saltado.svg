@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgLom" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2a1f1d"/>
+      <stop offset="100%" stop-color="#140d0c"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" rx="12" fill="url(#bgLom)"/>
+  <!-- Plato Base -->
+  <ellipse cx="200" cy="180" rx="135" ry="55" fill="#f8fafc" stroke="#e2e8f0" stroke-width="4"/>
+  <!-- Porción de Arroz Blanco moldeado -->
+  <ellipse cx="130" cy="165" rx="36" ry="24" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <ellipse cx="130" cy="155" rx="28" ry="16" fill="#f1f5f9"/>
+  <!-- Trozos de Lomo al Wok -->
+  <rect x="180" y="150" width="30" height="18" rx="5" fill="#451a03" transform="rotate(-10 180 150)"/>
+  <rect x="220" y="145" width="32" height="16" rx="5" fill="#3b1202" transform="rotate(15 220 145)"/>
+  <rect x="195" y="165" width="28" height="17" rx="5" fill="#451a03" transform="rotate(5 195 165)"/>
+  <!-- Tomates en gajos -->
+  <path d="M 185 138 Q 200 130 215 142" stroke="#dc2626" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path d="M 230 160 Q 245 155 255 168" stroke="#dc2626" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <!-- Cebolla morada salteada -->
+  <path d="M 170 160 Q 185 145 205 155" stroke="#9333ea" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  <path d="M 210 170 Q 225 158 240 166" stroke="#c084fc" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- Papas fritas bastón -->
+  <rect x="235" y="130" width="38" height="10" rx="3" fill="#facc15" stroke="#ca8a04" stroke-width="1.5" transform="rotate(35 235 130)"/>
+  <rect x="245" y="145" width="40" height="10" rx="3" fill="#eab308" stroke="#ca8a04" stroke-width="1.5" transform="rotate(20 245 145)"/>
+  <!-- Cilantro picado fresco -->
+  <circle cx="205" cy="152" r="3" fill="#16a34a"/>
+  <circle cx="218" cy="160" r="3" fill="#16a34a"/>
+  <text x="200" y="260" text-anchor="middle" fill="#f97316" font-family="'Plus Jakarta Sans', sans-serif" font-size="14" font-weight="700">LOMO SALTADO TRADICIONAL</text>
+</svg>

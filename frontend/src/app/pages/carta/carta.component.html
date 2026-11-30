@@ -1,0 +1,146 @@
+<div class="carta-page">
+
+  <!-- Encabezado -->
+  <div class="page-header">
+    <div class="header-titles">
+      <div class="role-badge">Tradición Peruana &bull; Catálogo Real</div>
+      <h1>Carta Digital & Especialidades Criollas</h1>
+      <p class="subtitle">Consulta de platos tradicionales, precios en soles y disponibilidad de cocina.</p>
+    </div>
+
+    <!-- Resumen de Métricas de Carta -->
+    <div class="carta-summary-pills">
+      <span class="summary-pill">Total: <strong>{{ totalProductos() }}</strong></span>
+      <span class="summary-pill pill-green">Disponibles: <strong>{{ disponiblesCount() }}</strong></span>
+      @if (agotadosCount() > 0) {
+        <span class="summary-pill pill-red">No disponibles: <strong>{{ agotadosCount() }}</strong></span>
+      }
+    </div>
+  </div>
+
+  <!-- Barra de Filtros y Búsqueda -->
+  <div class="filters-container">
+    <!-- Buscador -->
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input
+        type="text"
+        placeholder="Buscar plato, ingrediente o categoría..."
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)"
+      />
+      @if (searchTerm()) {
+        <button class="clear-search-btn" (click)="searchTerm.set('')" title="Limpiar búsqueda">&times;</button>
+      }
+    </div>
+
+    <!-- Toggle Solo Disponibles -->
+    <button
+      type="button"
+      class="filter-toggle-btn"
+      [class.active]="soloDisponibles()"
+      (click)="toggleSoloDisponibles()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="20 6 9 17 4 12"/>
+      </svg>
+      <span>Solo Disponibles</span>
+    </button>
+  </div>
+
+  <!-- Filtro por Categorías -->
+  <div class="category-tabs">
+    <button
+      type="button"
+      class="category-tab"
+      [class.active]="selectedCategoriaId() === null"
+      (click)="selectCategoria(null)"
+    >
+      Todas las Categorías
+    </button>
+    @for (cat of categorias(); track cat.idCategoria) {
+      <button
+        type="button"
+        class="category-tab"
+        [class.active]="selectedCategoriaId() === cat.idCategoria"
+        (click)="selectCategoria(cat.idCategoria)"
+      >
+        {{ cat.nombre }}
+      </button>
+    }
+  </div>
+
+  <!-- Estado de Carga -->
+  @if (isLoading()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <p>Cargando carta de platos criollos...</p>
+    </div>
+  } @else if (filteredProductos().length === 0) {
+    <!-- Estado Vacío -->
+    <div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <h3>No se encontraron platos</h3>
+      <p>Intenta con otros términos de búsqueda o selecciona otra categoría.</p>
+      <button class="btn-reset" (click)="searchTerm.set(''); selectedCategoriaId.set(null); soloDisponibles.set(false)">
+        Restablecer Filtros
+      </button>
+    </div>
+  } @else {
+    <!-- Grilla de Tarjetas de Productos -->
+    <div class="dishes-grid">
+      @for (prod of filteredProductos(); track prod.idProducto) {
+        <div
+          class="dish-card"
+          [class.dish-unavailable]="!prod.disponible"
+        >
+          <!-- Imagen del Plato -->
+          <div class="dish-image-wrapper">
+            <img
+              [src]="getDishImageUrl(prod)"
+              [alt]="prod.nombre"
+              (error)="onImgError($event)"
+              loading="lazy"
+              class="dish-img"
+            />
+            <!-- Badges flotantes sobre la imagen -->
+            <div class="dish-badges-overlay">
+              <span class="category-chip">{{ prod.categoria }}</span>
+              @if (!prod.disponible) {
+                <span class="badge-unavailable">NO DISPONIBLE</span>
+              } @else {
+                <span class="badge-available">DISPONIBLE</span>
+              }
+            </div>
+          </div>
+
+          <!-- Contenido y Descripción -->
+          <div class="dish-info">
+            <div class="dish-header">
+              <h3 class="dish-name">{{ prod.nombre }}</h3>
+              <span class="dish-price">S/ {{ prod.precio | number:'1.2-2' }}</span>
+            </div>
+
+            <p class="dish-desc">{{ prod.descripcion || 'Especialidad gastronómica elaborada con insumos peruanos de primera calidad.' }}</p>
+
+            <div class="dish-footer">
+              <div class="station-meta">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M18 2v20M14 2v6a3 3 0 0 0 6 0V2M6 2v7a3 3 0 0 0 3 3v10M6 2a3 3 0 0 1 3 3v4"/>
+                </svg>
+                <span>Estación: <strong>{{ prod.estacion }}</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+</div>

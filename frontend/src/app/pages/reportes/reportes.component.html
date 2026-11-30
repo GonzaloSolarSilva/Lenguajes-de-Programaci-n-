@@ -1,0 +1,430 @@
+<div class="reportes-page">
+  <!-- Cabecera del Módulo -->
+  <header class="page-header">
+    <div class="header-titles">
+      <div class="header-badge-row">
+        <span class="role-badge" [class.badge-admin]="isAdmin()" [class.badge-cajero]="isCajero()">
+          Rol Activo: {{ currentRole() }}
+        </span>
+        <span class="badge-module">Reportes & Auditoría &bull; Etapa 3.4</span>
+      </div>
+      <h1>Reportes Gerenciales & Métricas de Venta</h1>
+      <p class="subtitle">
+        Análisis integral de facturación, platos más vendidos por turno, distribución de métodos de pago y auditoría operacional.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="cargarDatos()"
+        [disabled]="isLoadingVentas() || isLoadingPagos()"
+        title="Actualizar datos"
+      >
+        <svg [class.spin]="isLoadingVentas() || isLoadingPagos()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        </svg>
+        <span>{{ isLoadingVentas() || isLoadingPagos() ? 'Generando...' : 'Actualizar' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Filtro de Rango de Fechas -->
+  <section class="dates-filter-card" aria-label="Filtro de fechas">
+    <div class="date-inputs-group">
+      <div class="date-field">
+        <label for="fechaDesde" class="date-label">Desde:</label>
+        <input
+          id="fechaDesde"
+          type="date"
+          [ngModel]="fechaDesde()"
+          (ngModelChange)="fechaDesde.set($event)"
+          class="date-input"
+        />
+      </div>
+
+      <div class="date-field">
+        <label for="fechaHasta" class="date-label">Hasta:</label>
+        <input
+          id="fechaHasta"
+          type="date"
+          [ngModel]="fechaHasta()"
+          (ngModelChange)="fechaHasta.set($event)"
+          class="date-input"
+        />
+      </div>
+
+      <button
+        type="button"
+        class="btn-filter-apply"
+        (click)="consultarReporteVentas()"
+        [disabled]="isLoadingVentas()"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <span>Aplicar Filtro</span>
+      </button>
+    </div>
+
+    <!-- Rangos Rápidos -->
+    <div class="quick-ranges">
+      <span class="quick-label">Período rápido:</span>
+      <button type="button" class="btn-range" (click)="setRangoRapido('hoy')">Hoy</button>
+      <button type="button" class="btn-range" (click)="setRangoRapido('7dias')">Últimos 7 días</button>
+      <button type="button" class="btn-range" (click)="setRangoRapido('mes')">Este Mes</button>
+      <button type="button" class="btn-range" (click)="setRangoRapido('historico')">Histórico 2026</button>
+    </div>
+  </section>
+
+  <!-- Aviso de Alcance para Cajero -->
+  @if (isCajero() && !isAdmin()) {
+    <div class="cajero-scope-banner">
+      <div class="banner-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="16" x2="12" y2="12"/>
+          <line x1="12" y1="8" x2="12.01" y2="8"/>
+        </svg>
+      </div>
+      <div class="banner-body">
+        <strong>Vista de Arqueo y Auditoría de Caja:</strong>
+        Tienes habilitada la visualización de pagos, comprobantes y desglose por método financiero. El consolidado de costos y turnos de cocina está reservado para la administración gerencial.
+      </div>
+    </div>
+  }
+
+  <!-- KPIs Gerenciales -->
+  <section class="kpis-grid" aria-label="Indicadores Clave de Desempeño">
+    <div class="kpi-card highlight-terracotta">
+      <div class="kpi-icon-wrap icon-money">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="12" y1="1" x2="12" y2="23"/>
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+        </svg>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-title">Ingresos en Período</span>
+        <div class="kpi-number">
+          S/ {{ (isAdmin() ? totalIngresosVentas() : totalRecaudadoPagos()) | number: '1.2-2' }}
+        </div>
+        <span class="kpi-subtext">Total ventas de pedidos pagados</span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon-wrap icon-plates">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 8h1a4 4 0 0 1 0 8h-1"/>
+          <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/>
+          <line x1="6" y1="1" x2="6" y2="4"/>
+          <line x1="10" y1="1" x2="10" y2="4"/>
+          <line x1="14" y1="1" x2="14" y2="4"/>
+        </svg>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-title">Platos Servidos</span>
+        <div class="kpi-number">{{ totalUnidadesVendidas() }}</div>
+        <span class="kpi-subtext">Unidades entregadas en mesa</span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon-wrap icon-star">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+        </svg>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-title">Plato Más Vendido</span>
+        <div class="kpi-number-small">
+          {{ productoMasVendido() ? productoMasVendido()?.nombre : 'Sin ventas' }}
+        </div>
+        <span class="kpi-subtext">
+          @if (productoMasVendido()) {
+            {{ productoMasVendido()?.unidades }} un. &bull; S/ {{ productoMasVendido()?.monto | number: '1.2-2' }}
+          } @else {
+            No hay registros en el rango
+          }
+        </span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon-wrap icon-checks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="4" width="20" height="16" rx="2"/>
+          <line x1="2" y1="10" x2="22" y2="10"/>
+        </svg>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-title">Cobros Procesados</span>
+        <div class="kpi-number">{{ pagosEnRango().length }}</div>
+        <span class="kpi-subtext">Tickets de pago emitidos</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gráficos Comparativos: Turnos y Métodos de Pago -->
+  <div class="charts-row">
+    <!-- Distribución por Turno -->
+    @if (isAdmin()) {
+      <div class="analytics-card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+            <h3>Ventas por Turno de Atención</h3>
+          </div>
+          <span class="card-badge">Auditoría Operativa</span>
+        </div>
+
+        <div class="turnos-bars-container">
+          @for (item of resumenPorTurno(); track item.turno) {
+            <div class="turno-bar-row">
+              <div class="turno-labels">
+                <span class="turno-name">{{ item.etiqueta }}</span>
+                <span class="turno-stats">
+                  <strong>S/ {{ item.monto | number: '1.2-2' }}</strong>
+                  ({{ item.unidades }} un. &bull; {{ item.porcentaje }}%)
+                </span>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill"
+                  [class.fill-manana]="item.turno === 'MANANA'"
+                  [class.fill-tarde]="item.turno === 'TARDE'"
+                  [class.fill-noche]="item.turno === 'NOCHE'"
+                  [style.width.%]="item.porcentaje"
+                ></div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Distribución por Método de Pago -->
+    <div class="analytics-card" [class.full-width]="!isAdmin()">
+      <div class="card-header">
+        <div class="card-title-group">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
+            <line x1="1" y1="10" x2="23" y2="10"/>
+          </svg>
+          <h3>Distribución por Método de Pago</h3>
+        </div>
+        <span class="card-badge">Total: S/ {{ totalRecaudadoPagos() | number: '1.2-2' }}</span>
+      </div>
+
+      <div class="metodos-container">
+        @for (metodo of resumenPorMetodoPago(); track metodo.metodo) {
+          <div class="metodo-card">
+            <div class="metodo-top">
+              <span class="metodo-name">{{ metodo.etiqueta }}</span>
+              <span class="metodo-pct">{{ metodo.porcentaje }}%</span>
+            </div>
+            <div class="metodo-amount">S/ {{ metodo.total | number: '1.2-2' }}</div>
+            <div class="metodo-footer">
+              <span>{{ metodo.cantidad }} transacciones</span>
+            </div>
+            <div class="progress-track-small">
+              <div
+                class="progress-fill fill-terracotta"
+                [style.width.%]="metodo.porcentaje"
+              ></div>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Detalle de Platos Vendidos (Solo Administrador) -->
+  @if (isAdmin()) {
+    <section class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h3>Detalle de Platos Vendidos por Turno</h3>
+          <p class="table-subtitle">Consolidado exacto de líneas de comanda pagadas en el período seleccionado.</p>
+        </div>
+
+        <div class="table-controls">
+          <div class="search-mini">
+            <input
+              type="text"
+              placeholder="Buscar producto..."
+              [ngModel]="searchProducto()"
+              (ngModelChange)="searchProducto.set($event)"
+            />
+          </div>
+
+          <div class="turno-filter-chips">
+            <button
+              type="button"
+              class="t-chip"
+              [class.active]="filtroTurno() === 'TODOS'"
+              (click)="filtroTurno.set('TODOS')"
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              class="t-chip"
+              [class.active]="filtroTurno() === 'MANANA'"
+              (click)="filtroTurno.set('MANANA')"
+            >
+              Mañana
+            </button>
+            <button
+              type="button"
+              class="t-chip"
+              [class.active]="filtroTurno() === 'TARDE'"
+              (click)="filtroTurno.set('TARDE')"
+            >
+              Tarde
+            </button>
+            <button
+              type="button"
+              class="t-chip"
+              [class.active]="filtroTurno() === 'NOCHE'"
+              (click)="filtroTurno.set('NOCHE')"
+            >
+              Noche
+            </button>
+          </div>
+        </div>
+      </div>
+
+      @if (isLoadingVentas()) {
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Generando resumen de ventas...</p>
+        </div>
+      } @else if (ventasFiltradas().length === 0) {
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <p>No se registraron ventas de platos para los filtros seleccionados.</p>
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Turno</th>
+                <th>Producto / Plato</th>
+                <th class="text-right">Unidades</th>
+                <th class="text-right">Monto Recaudado</th>
+                <th class="text-right">% Participación</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (v of ventasFiltradas(); track $index) {
+                @let pct = totalIngresosVentas() > 0 ? (v.montoVendido / totalIngresosVentas()) * 100 : 0;
+                <tr>
+                  <td>
+                    <span class="badge-turno" [class]="'turno-' + v.turno.toLowerCase()">
+                      {{ v.turno }}
+                    </span>
+                  </td>
+                  <td class="font-bold">{{ v.producto }}</td>
+                  <td class="text-right font-medium">{{ v.unidadesVendidas }} un.</td>
+                  <td class="text-right font-bold text-terracotta">
+                    S/ {{ v.montoVendido | number: '1.2-2' }}
+                  </td>
+                  <td class="text-right text-muted">{{ pct | number: '1.1-1' }}%</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2" class="font-bold">TOTALES CONSOLIDADOS:</td>
+                <td class="text-right font-bold">{{ totalUnidadesVendidas() }} un.</td>
+                <td class="text-right font-bold text-terracotta">
+                  S/ {{ totalIngresosVentas() | number: '1.2-2' }}
+                </td>
+                <td class="text-right font-bold">100%</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- Auditoría de Historial de Pagos -->
+  <section class="table-card">
+    <div class="table-card-header">
+      <div>
+        <h3>Auditoría de Pagos Registrados</h3>
+        <p class="table-subtitle">Comprobantes y arqueo de cobros dentro del rango de fechas.</p>
+      </div>
+      <span class="badge-count">{{ pagosEnRango().length }} cobros registrados</span>
+    </div>
+
+    @if (isLoadingPagos()) {
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <p>Consultando comprobantes de caja...</p>
+      </div>
+    } @else if (pagosEnRango().length === 0) {
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <p>No se encontraron pagos registrados en el período seleccionado.</p>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>ID Pago</th>
+              <th>ID Pedido</th>
+              <th>Cajero Responsable</th>
+              <th>Método de Pago</th>
+              <th>Fecha y Hora</th>
+              <th class="text-right">Monto Cobrado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of pagosEnRango(); track p.idPago) {
+              <tr>
+                <td class="font-mono font-bold">#{{ p.idPago }}</td>
+                <td>Pedido #{{ p.idPedido }}</td>
+                <td>{{ p.cajero || 'Cajero' }}</td>
+                <td>
+                  <span class="badge-metodo" [class]="getMetodoBadgeClass(p.metodoPago)">
+                    {{ p.metodoPago }}
+                  </span>
+                </td>
+                <td class="text-muted">{{ p.fechaHora | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td class="text-right font-bold text-terracotta">
+                  S/ {{ p.monto | number: '1.2-2' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="5" class="font-bold">TOTAL RECAUDADO EN CAJA:</td>
+              <td class="text-right font-bold text-terracotta">
+                S/ {{ totalRecaudadoPagos() | number: '1.2-2' }}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    }
+  </section>
+</div>

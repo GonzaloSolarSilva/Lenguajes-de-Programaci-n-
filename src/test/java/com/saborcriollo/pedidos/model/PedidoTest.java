@@ -2,6 +2,7 @@ package com.saborcriollo.pedidos.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,8 +33,8 @@ class PedidoTest {
         mesero = new Mesero("Carlos", "Quispe", "mesero1", "123456", Turno.MANANA);
         cajero = new Cajero("Ana", "Torres", "cajero1", "123456");
         Categoria entradas = new Categoria("Entradas");
-        ceviche = new Producto("Ceviche clásico", "", new BigDecimal("28.00"), Estacion.ENTRADAS, entradas);
-        causa = new Producto("Causa limeña", "", new BigDecimal("18.00"), Estacion.ENTRADAS, entradas);
+        ceviche = new Producto("Ceviche clásico", "Pescado", new BigDecimal("28.00"), Estacion.ENTRADAS, entradas);
+        causa = new Producto("Causa limeña", "Pollo", new BigDecimal("18.00"), Estacion.ENTRADAS, entradas);
     }
 
     @Test
@@ -42,6 +43,7 @@ class PedidoTest {
         assertEquals(EstadoMesa.OCUPADA, mesa.getEstado());
         assertEquals(EstadoPedido.RECIBIDO, pedido.getEstado());
         assertEquals(0, BigDecimal.ZERO.compareTo(pedido.getTotal()));
+        assertEquals(Turno.MANANA, pedido.getTurno(), "El pedido debe adoptar el turno del mesero");
     }
 
     @Test
@@ -108,5 +110,82 @@ class PedidoTest {
     void autenticarValidaLaContrasena() {
         assertTrue(mesero.autenticar("123456"));
         assertFalse(mesero.autenticar("otraClave"));
+    }
+
+    @Test
+    void pedidoConstructorConParametrosNulosLanzaExcepcion() {
+        assertThrows(ReglaNegocioException.class, () -> new Pedido(null, mesero, Turno.MANANA));
+        assertThrows(ReglaNegocioException.class, () -> new Pedido(mesa, null, Turno.MANANA));
+        assertThrows(ReglaNegocioException.class, () -> new Pedido(mesa, mesero, null));
+    }
+
+    @Test
+    void agregarDetalleNuloLanzaExcepcion() {
+        Pedido pedido = mesero.registrarPedido(mesa);
+        assertThrows(ReglaNegocioException.class, () -> pedido.agregarDetalle(null));
+    }
+
+    @Test
+    void cambiarEstadoANuloLanzaExcepcion() {
+        Pedido pedido = mesero.registrarPedido(mesa);
+        assertThrows(ReglaNegocioException.class, () -> pedido.cambiarEstado(null));
+    }
+
+    @Test
+    void cancelarPedidoDesdeRecibido() {
+        Pedido pedido = mesero.registrarPedido(mesa);
+        pedido.cambiarEstado(EstadoPedido.CANCELADO);
+        assertEquals(EstadoPedido.CANCELADO, pedido.getEstado());
+    }
+
+    @Test
+    void cancelarPedidoDesdeEnPreparacion() {
+        Pedido pedido = mesero.registrarPedido(mesa);
+        pedido.agregarDetalle(new DetallePedido(ceviche, 1, null));
+        pedido.cambiarEstado(EstadoPedido.EN_PREPARACION);
+        pedido.cambiarEstado(EstadoPedido.CANCELADO);
+        assertEquals(EstadoPedido.CANCELADO, pedido.getEstado());
+    }
+
+    @Test
+    void cancelarPedidoDesdeListo() {
+        Pedido pedido = mesero.registrarPedido(mesa);
+        pedido.agregarDetalle(new DetallePedido(ceviche, 1, null));
+        pedido.cambiarEstado(EstadoPedido.EN_PREPARACION);
+        pedido.cambiarEstado(EstadoPedido.LISTO);
+        pedido.cambiarEstado(EstadoPedido.CANCELADO);
+        assertEquals(EstadoPedido.CANCELADO, pedido.getEstado());
+    }
+
+    @Test
+    void noSePuedeCancelarPedidoServidoOPagado() {
+        Pedido pedido = mesero.registrarPedido(mesa);
+        pedido.agregarDetalle(new DetallePedido(ceviche, 1, null));
+        pedido.cambiarEstado(EstadoPedido.EN_PREPARACION);
+        pedido.cambiarEstado(EstadoPedido.LISTO);
+        pedido.cambiarEstado(EstadoPedido.SERVIDO);
+
+        assertThrows(ReglaNegocioException.class, () -> pedido.cambiarEstado(EstadoPedido.CANCELADO));
+
+        cajero.cobrarPedido(pedido, MetodoPago.EFECTIVO);
+        assertThrows(ReglaNegocioException.class, () -> pedido.cambiarEstado(EstadoPedido.CANCELADO));
+    }
+
+    @Test
+    void detallePedidoConParametrosInvalidosLanzaExcepcion() {
+        assertThrows(ReglaNegocioException.class, () -> new DetallePedido(null, 1, null));
+        assertThrows(ReglaNegocioException.class, () -> new DetallePedido(ceviche, 0, null));
+        assertThrows(ReglaNegocioException.class, () -> new DetallePedido(ceviche, -2, null));
+    }
+
+    @Test
+    void asociarClienteAlPedido() {
+        Pedido pedido = mesero.registrarPedido(mesa);
+        Cliente cliente = new Cliente("Juan Perez", "12345678", "999888777");
+        pedido.setCliente(cliente);
+
+        assertNotNull(pedido.getCliente());
+        assertEquals("Juan Perez", pedido.getCliente().getNombres());
+        assertEquals("12345678", pedido.getCliente().getDocumento());
     }
 }

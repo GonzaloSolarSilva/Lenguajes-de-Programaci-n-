@@ -24,9 +24,18 @@ public class Cajero extends Usuario {
      * y libera la mesa.
      */
     public Pago cobrarPedido(Pedido pedido, MetodoPago metodo) {
+        if (pedido == null) {
+            throw new ReglaNegocioException("El pedido es obligatorio para efectuar el cobro");
+        }
         if (pedido.getEstado() != EstadoPedido.SERVIDO) {
             throw new ReglaNegocioException(
                     "Solo se puede cobrar un pedido SERVIDO (estado actual: " + pedido.getEstado() + ")");
+        }
+        if (pedido.getDetalles().isEmpty()) {
+            throw new ReglaNegocioException("No se puede cobrar un pedido sin productos");
+        }
+        if (pedido.getTotal() == null || pedido.getTotal().compareTo(java.math.BigDecimal.ZERO) <= 0) {
+            throw new ReglaNegocioException("El total del pedido debe ser mayor que cero para proceder con el cobro");
         }
         Pago pago = new Pago(pedido, this, metodo, pedido.getTotal());
         pedido.cambiarEstado(EstadoPedido.PAGADO);
